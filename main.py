@@ -268,7 +268,7 @@ class UsersHandler(AdminHandler):
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("UPDATE christmasawake2026 SET role='%s' WHERE id=%s",(role,slug))
+        cursor.execute("UPDATE christmasawake2026 SET role=%s WHERE id=%s",(role,slug))
         conn.commit()
         self.write("{}")
 
