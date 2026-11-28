@@ -7,7 +7,13 @@ const buy_perk = function (perkid, cost) {
 		body: JSON.stringify({ perk: perkid, cost: cost })
 	})
 	.then(res => {
-		if (!res.ok) throw new Error(`Server error: ${res.status}`);
+		if (!res.ok) {
+			if (res.status == 400) {
+				alert(`You must be able to pay the price`);
+			} else {
+				throw new Error(`Server error: ${res.status}`);
+			}
+		}
 		return res.json();
 	})
 	.then(data => console.log(`Updated ${user.name} to ${newRole}`, data))
