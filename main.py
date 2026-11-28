@@ -339,6 +339,9 @@ class UserPerksHandler(ScorerHandler):
         cursor = conn.cursor()
         cursor.execute("UPDATE christmasawake2026 SET purchasedperks = JSON_REMOVE(purchasedperks,JSON_UNQUOTE(JSON_SEARCH(purchasedperks, 'one', %s))) WHERE JSON_SEARCH(purchasedperks, 'one', %s) IS NOT NULL AND id=%s", (perk, perk, slug))
         conn.commit()
+        if perk == "GiveShield":
+            cursor.execute("UPDATE christmasawake2026 SET shieldcount = 3 WHERE id=%s", (slug,))
+            conn.commit()
         self.write("{}")
         return
 
@@ -668,6 +671,9 @@ class PerksHandler(BaseHandler):
         else:
             cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints - %s WHERE name=%s AND uid=%s",(cost, user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
             conn.commit()
+            if perk == "Shield":
+                cursor.execute("UPDATE christmasawake2026 SET shieldcount = 3 WHERE id=%s", (slug,))
+                conn.commit()
             cursor.execute("UPDATE christmasawake2026 SET purchasedperks = JSON_ARRAY_APPEND(purchasedperks, '$', %s) WHERE name=%s AND uid=%s",(perks_res[0][1], user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
             conn.commit()
             self.write("{}")

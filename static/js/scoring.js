@@ -42,16 +42,37 @@ const claim_perk = function (user, index) {
 	.catch(err => console.error("Failed to update score:", err));
 };
 
+const give_shield = function (user, index) {
+	let perk = "GiveShield";
+	fetch(`/userperks/`.concat(user["id"]), {
+		method: "PATCH",
+		headers: {
+			"Content-Type": "application/json"
+		},
+		body: JSON.stringify({ perk: perk })
+	})
+	.then(res => {
+		if (!res.ok) {
+			throw new Error(`Server error: ${res.status}`);
+		} else {
+			alert(`Given ${user.name} a shield`)
+		}
+		return res.json();
+	})
+	.then(data => console.log(`Given ${user.name} a shield`, data))
+	.catch(err => console.error("Failed to update score:", err));
+};
+
 const insert_shield_buttons = function (cell, index, user) {
 	const scoreId = `scoreoption-${index}`;
 	
 	const div = document.createElement("DIV");
-	div.classList.add("input-group", "mb-3");
+	div.classList.add("mb-3");
 
 	const scorebutton = document.createElement("img");
 	scorebutton.src = "images/logo_shield_transparent.png";
 	scorebutton.width = 40;
-	scorebutton.addEventListener("click", () => score_user(user, index));
+	scorebutton.addEventListener("click", () => give_shield(user, index));
 
 	div.appendChild(scorebutton);
 	
