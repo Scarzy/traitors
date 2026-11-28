@@ -36,6 +36,10 @@
                 <a class="nav-link {% if request.path == '/manage' %}active{% end %}" id="manageoption" href="/manage">Manage</a>
               </li>
 	      {% end %}
+	      {% else %}
+              <li class="nav-item">
+                <a class="nav-link {% if request.path == '/login' %}active{% end %}" id="loginoption" href="/login">Login</a>
+              </li>
 	      {% end %}
               <li class="nav-item">
                 <a class="nav-link {% if request.path == '/rules' %}active{% end %}" id="rulesoption" href="/rules">Rules</a>
