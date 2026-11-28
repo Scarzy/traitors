@@ -68,6 +68,8 @@ def make_app():
         (r"/murder/([0-9]+)", MurderHandler),
         (r"/recruit/([0-9]+)", RecruitHandler),
         (r"/rules", RulesHandler),
+        (r"/perks", PerksPageHandler),
+        (r"/perkslist", PerksHandler),
         (r'/(.*\..*)', tornado.web.StaticFileHandler, {'path': "static"}),
         ],
         **settings)
@@ -264,7 +266,6 @@ class ActivitiesHandler(BaseHandler):
         activities_res = dict(cursor.fetchall())
         for slot in schedule_res:
             slot.append(activities_res[slot[3]])
-        print(schedule_res)
         keys = ["id", "start", "end", "activityid", "activityname"]
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data))
@@ -479,7 +480,6 @@ class MurderHandler(TraitorHandler):
 class RecruitHandler(TraitorHandler):
     @tornado.web.authenticated
     def patch(self,slug):
-        print("Try recruit")
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
@@ -488,7 +488,6 @@ class RecruitHandler(TraitorHandler):
         if len(res) == 0:
             res = [(0,),]
         if res[0][0] > 0:
-            print("Can recruit")
             cursor.execute("UPDATE christmasawake2026 SET recruitcount = recruitcount + 1 WHERE id=%s",(slug,))
             conn.commit()
             cursor.execute("UPDATE christmasawake2026 SET murdervotes = murdervotes - 1 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
@@ -574,6 +573,51 @@ class WhoAmIHandler(BaseHandler):
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data))
 
+class PerksPageHandler(BaseHandler):
+    @tornado.web.authenticated
+    def get(self):
+        self.render("perks.html")
+
+class PerksHandler(BaseHandler):
+    @tornado.web.authenticated
+    def get(self):
+        user,password = load_mysql_creds()
+        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
+        cursor = conn.cursor()
+        cursor.execute("SELECT id,name,cost FROM christmasawake2026_perks ORDER BY cost ASC")
+        res = cursor.fetchall()
+        keys = ["id", "name", "cost"]
+        data = [dict(zip(keys, row)) for row in res]
+        self.write(json.dumps(data))
+
+    @tornado.web.authenticated
+    def patch(self):
+        user_cookie = self.get_signed_cookie("user")
+        uuid_cookie = self.get_signed_cookie("uuid")
+        if not user_cookie or not uuid_cookie:
+            return False
+        perkid = int(tornado.escape.json_decode(self.request.body)["perk"])
+        cost = int(tornado.escape.json_decode(self.request.body)["cost"])
+        user,password = load_mysql_creds()
+        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
+        cursor = conn.cursor()
+        cursor.execute("SELECT cost FROM christmasawake2026_perks WHERE id=%s",(perkid,))
+        perks_res = cursor.fetchall()
+        if len(perks_res) == 0:
+            perks_res = [(0,),]
+        cursor.execute("SELECT score FROM christmasawake2026 WHERE name=%s AND uid=%s",(user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
+        user_res = cursor.fetchall()
+        if len(user_res) == 0:
+            user_res = [(0,),]
+        if cost < perks_res[0][0] or cost < 0 or cost > user_res[0][0]:
+            # Do not award
+            self.set_status(400)
+            self.write("You must be able to pay the right price")
+            return
+        else:
+            cursor.execute("UPDATE christmasawake2026 SET score = score - %s WHERE name=%s AND uid=%s",(cost, user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
+            conn.commit()
+            self.write("{}")
 
 async def main():
     app = make_app()

@@ -52,6 +52,9 @@
 		      <a class="nav-link disabled {% if request.path == '/murder' %}active{% end %}" id="murderoption" href="/murderpage" tabindex="-1" aria-disabled="true">Murder</a>
 		  {% end %}
               </li>
+              <li class="nav-item">
+                <a class="nav-link {% if request.path == '/perks' %}active{% end %}" id="perksoption" href="/perks">Perks</a>
+              </li>
               {% if is_admin %}
               <li class="nav-item">
                 <a class="nav-link {% if request.path == '/manage' %}active{% end %}" id="manageoption" href="/manage">Manage</a>
