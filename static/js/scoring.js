@@ -20,6 +20,28 @@ const score_user = function (user, index) {
 	.catch(err => console.error("Failed to update score:", err));
 };
 
+const claim_perk = function (user, index) {
+	const perkId = `perkoption-${index}`;
+	let perk = document.getElementById(perkId).value;
+	fetch(`/userperks/`.concat(user["id"]), {
+		method: "PATCH",
+		headers: {
+			"Content-Type": "application/json"
+		},
+		body: JSON.stringify({ perk: perk })
+	})
+	.then(res => {
+		if (!res.ok) {
+			throw new Error(`Server error: ${res.status}`);
+		} else {
+			document.getElementById(scoreId).value = 0;
+		}
+		return res.json();
+	})
+	.then(data => console.log(`Claimed ${user.name} perk of ${perk}`, data))
+	.catch(err => console.error("Failed to update score:", err));
+};
+
 const insert_score_buttons = function (cell, index, user) {
 	const scoreId = `scoreoption-${index}`;
 	
@@ -59,7 +81,7 @@ const insert_score_buttons = function (cell, index, user) {
 };
 
 const insert_perks_buttons = function (cell, index, user) {
-	const scoreId = `scoreoption-${index}`;
+	const perkId = `perkoption-${index}`;
 	
 	const div = document.createElement("DIV");
 	div.classList.add("input-group", "mb-3");
@@ -67,11 +89,11 @@ const insert_perks_buttons = function (cell, index, user) {
 	const scorelabel = document.createElement("LABEL");
 	scorelabel.classList.add("input-group-text");
 	scorelabel.innerHTML = "Perks";
-	scorelabel.setAttribute("for", scoreId);
+	scorelabel.setAttribute("for", perkId);
 	
 	const perkselect = document.createElement("SELECT");
 	perkselect.classList.add("form-select");
-	perkselect.id = scoreId;
+	perkselect.id = perkId;
 	for (let perk of user["perks"]) {
 		var option = document.createElement("OPTION");
 		option.text = perk;

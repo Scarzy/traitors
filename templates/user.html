@@ -48,7 +48,7 @@
 </style>
 {% end %}
 
-{% block body_attrs %}onload="get_whoami(); start_timers(); {% if is_traitor %}get_traitors(){% else %}get_people(){% end %}"{% end %}
+{% block body_attrs %}onload="update_logo(); get_whoami(); start_timers(); {% if is_traitor %}get_traitors(){% else %}get_people(){% end %}"{% end %}
 
 {% block content %}
 	<h1 class="display-1 traitors-font" id="users_name">Name</h1>

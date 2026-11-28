@@ -60,7 +60,7 @@ def make_app():
         (r"/action/([0-9]+)", ActionHandler),
         (r"/majoraction", MajorActionHandler),
         (r"/thresholds", ThresholdHandler),
-        (r"/votingtime", VotingTimeHandler),
+#        (r"/votingtime", VotingTimeHandler),
         (r"/banishpage", BanishPageHandler),
         (r"/banish/([0-9]+)", BanishHandler),
         (r"/murderpage", MurderPageHandler),
@@ -70,6 +70,7 @@ def make_app():
         (r"/perks", PerksPageHandler),
         (r"/perkslist", PerksHandler),
         (r"/userperks", UserPerksHandler),
+        (r"/userperks/([0-9]+)", UserPerksHandler),
         (r'/(.*\..*)', tornado.web.StaticFileHandler, {'path': "static"}),
         ],
         **settings)
@@ -216,7 +217,7 @@ class ScoresHandler(ScorerHandler):
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("UPDATE christmasawake2026 SET score = score + %s WHERE id=%s",(score,slug))
+        cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(score,slug))
         conn.commit()
         self.write("{}")
         return
@@ -330,6 +331,17 @@ class UserPerksHandler(ScorerHandler):
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data))
 
+    @tornado.web.authenticated
+    def patch(self, slug):
+        perk = str(tornado.escape.json_decode(self.request.body)["perk"])
+        user,password = load_mysql_creds()
+        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
+        cursor = conn.cursor()
+        cursor.execute("UPDATE christmasawake2026 SET purchasedperks = JSON_REMOVE(purchasedperks,JSON_UNQUOTE(JSON_SEARCH(purchasedperks, 'one', %s))) WHERE JSON_SEARCH(purchasedperks, 'one', %s) IS NOT NULL AND id=%s", (perk, perk, slug))
+        conn.commit()
+        self.write("{}")
+        return
+
 class TraitorsListHandler(TraitorHandler):
     @tornado.web.authenticated
     def get(self):
@@ -378,7 +390,7 @@ class ActionHandler(BaseHandler):
                 user,password = load_mysql_creds()
                 conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
                 cursor = conn.cursor()
-                cursor.execute("UPDATE christmasawake2026 SET score = score + %s WHERE id=%s",(score,slug))
+                cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(score,slug))
                 conn.commit()
                 self.write("{}")
                 return
@@ -402,9 +414,9 @@ class MajorActionHandler(AdminHandler):
                 user,password = load_mysql_creds()
                 conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
                 cursor = conn.cursor()
-                cursor.execute("SELECT id,role,name,score,murdercount,recruitcount,banishcount FROM christmasawake2026")
+                cursor.execute("SELECT id,role,name,score,murdercount,recruitcount,banishcount,shieldcount FROM christmasawake2026")
                 res = cursor.fetchall()
-                keys = ["id","role","name","score","murdercount","recruitcount","banishcount"]
+                keys = ["id","role","name","score","murdercount","recruitcount","banishcount", "shieldcount"]
                 data = [dict(zip(keys, row)) for row in res]
                 thresholds = get_count_thresholds()
                 scores = get_scores()
@@ -412,14 +424,18 @@ class MajorActionHandler(AdminHandler):
                 conn.commit()
                 cursor.execute("UPDATE christmasawake2026 SET deadcount = 0 WHERE deadcount<0")
                 conn.commit()
+                cursor.execute("UPDATE christmasawake2026 SET shieldcount = shieldcount - 1")
+                conn.commit()
+                cursor.execute("UPDATE christmasawake2026 SET shieldcount = 0 WHERE shieldcount<0")
+                conn.commit()
                 for user in data:
-                    if user["murdercount"] >= thresholds["murderthreshold"]:
-                        cursor.execute("UPDATE christmasawake2026 SET score = score + %s WHERE id=%s",(scores["murder"],user["id"]))
+                    if user["murdercount"] >= thresholds["murderthreshold"] and user["shieldcount"] <= 0:
+                        cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(scores["murder"],user["id"]))
                         conn.commit()
                         cursor.execute("UPDATE christmasawake2026 SET deadcount = 3 WHERE id=%s",(user["id"],))
                         conn.commit()
                     if user["banishcount"] >= thresholds["banishthreshold"]:
-                        cursor.execute("UPDATE christmasawake2026 SET score = score + %s WHERE id=%s",(scores["banish"],user["id"]))
+                        cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(scores["banish"],user["id"]))
                         conn.commit()
                         cursor.execute("UPDATE christmasawake2026 SET deadcount = 3 WHERE id=%s",(user["id"],))
                         conn.commit()
@@ -435,6 +451,8 @@ class MajorActionHandler(AdminHandler):
                 cursor.execute("UPDATE christmasawake2026 SET banishvotes = 1")
                 conn.commit()
                 cursor.execute("UPDATE christmasawake2026 SET votedtobanish = nextvotedtobanish, nextvotedtobanish = ''")
+                conn.commit()
+                cursor.execute("UPDATE christmasawake2026 SET score = score + pendingpoints")
                 conn.commit()
                 self.write("{}")
             case _:
@@ -533,63 +551,63 @@ class ThresholdHandler(BaseHandler):
         data = get_count_thresholds()
         self.write(json.dumps(data))
 
-class VotingTimeHandler(BaseHandler):
-    def is_voting_valid(self):
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT murdervotes,banishvotes FROM christmasawake2026 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
-        res = cursor.fetchall()
-        if len(res) == 0:
-            res = [(0, 0),]
-        now = datetime.datetime.now().minute
-        return now >= 55 and now < 60 and (res[0][0] > 0 or res[0][1] > 0)
-    
-    @tornado.web.authenticated
-    def get(self):
-        data = {"vote": self.is_voting_valid()}
-        self.write(json.dumps(data))
-    
-    @tornado.web.authenticated
-    def put(self):
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        action = tornado.escape.json_decode(self.request.body)["action"]
-        targetname = tornado.escape.json_decode(self.request.body)["targetname"]
-        targetuuid = tornado.escape.json_decode(self.request.body)["targetuuid"]
-        match(action):
-            case "murder":
-                #Check I am allowed to murder
-                #Check target exists
-                #Add 1 to target murdercount
-                # Same for banish
-                cursor.execute("SELECT id,role,name,score,murdercount,recruitcount,banishcount FROM christmasawake2026")
-                res = cursor.fetchall()
-                keys = ["id","role","name","score","murdercount","recruitcount","banishcount"]
-                data = [dict(zip(keys, row)) for row in res]
-                thresholds = get_count_thresholds()
-                scores = get_scores()
-                for user in data:
-                    if user["murdercount"] >= thresholds["murderthreshold"]:
-                        cursor.execute("UPDATE christmasawake2026 SET score = score + %s WHERE id=%s",(scores["murder"],user["id"]))
-                        conn.commit()
-                    if user["banishcount"] >= thresholds["banishthreshold"]:
-                        cursor.execute("UPDATE christmasawake2026 SET score = score + %s WHERE id=%s",(scores["banish"],user["id"]))
-                        conn.commit()
-                    if user["recruitcount"] >= thresholds["recruitthreshold"]:
-                        cursor.execute("UPDATE christmasawake2026 SET role='traitor' WHERE id=%s",(user["id"],))
-                        conn.commit()
-                    cursor.execute("UPDATE christmasawake2026 SET murdercount=0,banishcount=0,recruitcount=0 WHERE id=%s",(user["id"],))
-                    conn.commit()
-                cursor.execute("UPDATE christmasawake2026 SET murdervotes = 1 WHERE role='traitor'")
-                conn.commit()
-                cursor.execute("UPDATE christmasawake2026 SET banishvotes = 1")
-                conn.commit()
-                self.write("{}")
-            case _:
-                self.set_status(400)
-                self.write("Action unknown")
+#class VotingTimeHandler(BaseHandler):
+#    def is_voting_valid(self):
+#        user,password = load_mysql_creds()
+#        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
+#        cursor = conn.cursor()
+#        cursor.execute("SELECT murdervotes,banishvotes FROM christmasawake2026 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
+#        res = cursor.fetchall()
+#        if len(res) == 0:
+#            res = [(0, 0),]
+#        now = datetime.datetime.now().minute
+#        return now >= 55 and now < 60 and (res[0][0] > 0 or res[0][1] > 0)
+#    
+#    @tornado.web.authenticated
+#    def get(self):
+#        data = {"vote": self.is_voting_valid()}
+#        self.write(json.dumps(data))
+#    
+#    @tornado.web.authenticated
+#    def put(self):
+#        user,password = load_mysql_creds()
+#        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
+#        cursor = conn.cursor()
+#        action = tornado.escape.json_decode(self.request.body)["action"]
+#        targetname = tornado.escape.json_decode(self.request.body)["targetname"]
+#        targetuuid = tornado.escape.json_decode(self.request.body)["targetuuid"]
+#        match(action):
+#            case "murder":
+#                #Check I am allowed to murder
+#                #Check target exists
+#                #Add 1 to target murdercount
+#                # Same for banish
+#                cursor.execute("SELECT id,role,name,score,murdercount,recruitcount,banishcount FROM christmasawake2026")
+#                res = cursor.fetchall()
+#                keys = ["id","role","name","score","murdercount","recruitcount","banishcount"]
+#                data = [dict(zip(keys, row)) for row in res]
+#                thresholds = get_count_thresholds()
+#                scores = get_scores()
+#                for user in data:
+#                    if user["murdercount"] >= thresholds["murderthreshold"]:
+#                        cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(scores["murder"],user["id"]))
+#                        conn.commit()
+#                    if user["banishcount"] >= thresholds["banishthreshold"]:
+#                        cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(scores["banish"],user["id"]))
+#                        conn.commit()
+#                    if user["recruitcount"] >= thresholds["recruitthreshold"]:
+#                        cursor.execute("UPDATE christmasawake2026 SET role='traitor' WHERE id=%s",(user["id"],))
+#                        conn.commit()
+#                    cursor.execute("UPDATE christmasawake2026 SET murdercount=0,banishcount=0,recruitcount=0 WHERE id=%s",(user["id"],))
+#                    conn.commit()
+#                cursor.execute("UPDATE christmasawake2026 SET murdervotes = 1 WHERE role='traitor'")
+#                conn.commit()
+#                cursor.execute("UPDATE christmasawake2026 SET banishvotes = 1")
+#                conn.commit()
+#                self.write("{}")
+#            case _:
+#                self.set_status(400)
+#                self.write("Action unknown")
 
 class WhoAmIHandler(BaseHandler):
     @tornado.web.authenticated
@@ -597,9 +615,9 @@ class WhoAmIHandler(BaseHandler):
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("SELECT name,score,role FROM christmasawake2026 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
+        cursor.execute("SELECT name,score,role,shieldcount FROM christmasawake2026 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
         res = cursor.fetchall()
-        keys = ["name", "score", "role"]
+        keys = ["name", "score", "role", "shieldcount"]
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data))
 
@@ -635,17 +653,20 @@ class PerksHandler(BaseHandler):
         perks_res = cursor.fetchall()
         if len(perks_res) == 0:
             perks_res = [(0,""),]
-        cursor.execute("SELECT score FROM christmasawake2026 WHERE name=%s AND uid=%s",(user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
+        cursor.execute("SELECT score,pendingpoints FROM christmasawake2026 WHERE name=%s AND uid=%s",(user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
         user_res = cursor.fetchall()
         if len(user_res) == 0:
-            user_res = [(0,),]
-        if cost < perks_res[0][0] or cost < 0 or cost > user_res[0][0]:
+            user_res = [(0,0),]
+        user_points = user_res[0][0]
+        if user_res[0][1] < 0:
+            user_points = user_points + user_res[0][1]
+        if cost < perks_res[0][0] or cost < 0 or cost > user_points:
             # Do not award
             self.set_status(400)
             self.write("You must be able to pay the right price")
             return
         else:
-            cursor.execute("UPDATE christmasawake2026 SET score = score - %s WHERE name=%s AND uid=%s",(cost, user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
+            cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints - %s WHERE name=%s AND uid=%s",(cost, user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
             conn.commit()
             cursor.execute("UPDATE christmasawake2026 SET purchasedperks = JSON_ARRAY_APPEND(purchasedperks, '$', %s) WHERE name=%s AND uid=%s",(perks_res[0][1], user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
             conn.commit()
