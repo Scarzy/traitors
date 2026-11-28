@@ -42,6 +42,22 @@ const claim_perk = function (user, index) {
 	.catch(err => console.error("Failed to update score:", err));
 };
 
+const insert_shield_buttons = function (cell, index, user) {
+	const scoreId = `scoreoption-${index}`;
+	
+	const div = document.createElement("DIV");
+	div.classList.add("input-group", "mb-3");
+
+	const scorebutton = document.createElement("img");
+	scorebutton.src = "images/logo_shield_transparent.png";
+	scorebutton.width = 40;
+	scorebutton.addEventListener("click", () => score_user(user, index));
+
+	div.appendChild(scorebutton);
+	
+	cell.appendChild(div);
+};
+
 const insert_score_buttons = function (cell, index, user) {
 	const scoreId = `scoreoption-${index}`;
 	
@@ -131,9 +147,11 @@ const get_scores = function () {
 						name.classList.add("traitors-font");
 						row.insertCell(0).replaceChildren(name);
 						
-						insert_score_buttons(row.insertCell(1), i, user);
+						insert_shield_buttons(row.insertCell(-1), i, user);
 						
-						insert_perks_buttons(row.insertCell(2), i, user);
+						insert_score_buttons(row.insertCell(-1), i, user);
+						
+						insert_perks_buttons(row.insertCell(-1), i, user);
 						
 						fragment.appendChild(row);
 					}

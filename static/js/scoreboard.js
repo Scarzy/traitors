@@ -11,16 +11,34 @@ var get_scores = function() {
 							document.getElementById("firstplacename").textContent = score["name"]
 							document.getElementById("firstplacescore").textContent = score["score"]
 							document.getElementById("firstplacevotedfor").innerHTML = score["banished"]
+							var shield = document.createElement("img");
+							if (score["shielded"] > 0) {
+								shield.src = "images/logo_shield_transparent.png";
+							}
+							shield.width = 40;
+							document.getElementById("firstplacename").appendChild(shield);
 							break;
 						case 1:
 							document.getElementById("secondplacename").textContent = score["name"]
 							document.getElementById("secondplacescore").textContent = score["score"]
 							document.getElementById("secondplacevotedfor").innerHTML = score["banished"]
+							var shield = document.createElement("img");
+							if (score["shielded"] > 0) {
+								shield.src = "images/logo_shield_transparent.png";
+							}
+							shield.width = 40;
+							document.getElementById("secondplacename").appendChild(shield);
 							break;
 						case 2:
 							document.getElementById("thirdplacename").textContent = score["name"]
 							document.getElementById("thirdplacescore").textContent = score["score"]
 							document.getElementById("thirdplacevotedfor").innerHTML = score["banished"]
+							var shield = document.createElement("img");
+							if (score["shielded"] > 0) {
+								shield.src = "images/logo_shield_transparent.png";
+							}
+							shield.width = 40;
+							document.getElementById("thirdplacename").appendChild(shield);
 							break;
 						default:
 							var row = document.createElement("tr");
@@ -47,6 +65,14 @@ var get_scores = function() {
 							heading.innerHTML = score["banished"];
 							blackboard.replaceChildren(heading);
 							row.insertCell(3).replaceChildren(blackboard);
+
+							var shield = document.createElement("img");
+							if (score["shielded"] > 0) {
+								shield.src = "images/logo_shield_transparent.png";
+							}
+							shield.width = 40;
+							row.insertCell(4).replaceChildren(shield);
+
 							fragment.appendChild(row);
 							break;
 					}
