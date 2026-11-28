@@ -1,8 +1,6 @@
 {% extends "base.html" %}
 
 {% block head %}
-		<link rel="preconnect" href="https://fonts.googleapis.com">
-		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 		<link href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@400;700&display=swap" rel="stylesheet">
 		<script src="/js/scoreboard.js"></script>
 		<style>
@@ -48,10 +46,10 @@
       <div class="col order-3 order-md-1">
         <div class="card mb-4 rounded-3 shadow-sm border-bronze mt-md-5">
           <div class="card-header py-3">
-            <h4 class="my-0 fw-normal" id="thirdplacename">Third Place</h4>
+            <h4 class="my-0 traitors-font podium-text" id="thirdplacename">Third Place</h4>
           </div>
           <div class="card-body py-1">
-            <h1 class="card-title pricing-card-title" id="thirdplacescore">123</h1>
+            <h1 class="card-title pricing-card-title traitors-font podium-text" id="thirdplacescore">123</h1>
 	    <div class="blackboard">
 	            <h1 class="font-chalk" id="thirdplacevotedfor">Steve</h1>
 	    </div>
@@ -61,10 +59,10 @@
       <div class="col order-1 order-md-2">
         <div class="card mb-4 rounded-3 shadow-sm border-gold mt-md-0">
           <div class="card-header py-3">
-            <h4 class="my-0 fw-normal" id="firstplacename">First Place</h4>
+            <h4 class="my-0 traitors-font podium-text" id="firstplacename">First Place</h4>
           </div>
           <div class="card-body py-5">
-            <h1 class="card-title pricing-card-title" id="firstplacescore">321</h1>
+            <h1 class="card-title pricing-card-title traitors-font podium-text" id="firstplacescore">321</h1>
 	    <div class="blackboard">
 	            <h1 class="font-chalk" id="firstplacevotedfor">Steve</h1>
 	    </div>
@@ -74,10 +72,10 @@
       <div class="col order-2 order-md-3">
         <div class="card mb-4 rounded-3 shadow-sm border-silver mt-md-3">
           <div class="card-header py-3">
-            <h4 class="my-0 fw-normal" id="secondplacename">Second Place</h4>
+            <h4 class="my-0 traitors-font podium-text" id="secondplacename">Second Place</h4>
           </div>
           <div class="card-body py-3">
-            <h1 class="card-title pricing-card-title" id="secondplacescore">213</h1>
+            <h1 class="card-title pricing-card-title traitors-font podium-text" id="secondplacescore">213</h1>
 	    <div class="blackboard">
 		    <h1 class="font-chalk" id="secondplacevotedfor">Steve</h1>
 	    </div>
@@ -88,13 +86,13 @@
 
 
       <div class="table-responsive">
-        <table class="table table-striped table-sm text-light">
+        <table class="table table-striped table-sm traitors-font table-gold-borders">
           <thead>
             <tr>
-              <th scope="col">#</th>
-              <th scope="col">Name</th>
-              <th scope="col">Score</th>
-              <th scope="col">Voted to banish</th>
+              <th scope="col"><h3 class="traitors-font">#</h3></th>
+              <th scope="col"="col"><h3 class="traitors-font">Name</h3></th>
+              <th scope="col"="col"><h3 class="traitors-font">Score</h3></th>
+              <th scope="col"="col"><h3 class="traitors-font">Voted to banish</h3></th>
             </tr>
           </thead>
           <tbody id="fullscorestable">

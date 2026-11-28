@@ -24,18 +24,21 @@ var get_scores = function() {
 							break;
 						default:
 							var row = document.createElement("tr");
-							console.log(score)
+							row.classList.add("traitors-font");
 							var position = document.createElement("h4");
+							position.classList.add("traitors-font");
 							position.innerHTML = i + 1 // Position, not index
 							row.insertCell(0).replaceChildren(position);
 
-							var points = document.createElement("h4");
-							points.innerHTML = score["name"]
-							row.insertCell(1).replaceChildren(points);
-
 							var name = document.createElement("h4");
-							name.innerHTML = score["score"];
-							row.insertCell(2).replaceChildren(name);
+							name.classList.add("traitors-font");
+							name.innerHTML = score["name"]
+							row.insertCell(1).replaceChildren(name)
+
+							var points = document.createElement("h4");
+							points.classList.add("traitors-font");
+							points.innerHTML = score["score"];
+							row.insertCell(2).replaceChildren(points);
 
 							var blackboard = document.createElement("div");
 							blackboard.classList.add("blackboard");
@@ -44,7 +47,6 @@ var get_scores = function() {
 							heading.innerHTML = score["banished"];
 							blackboard.replaceChildren(heading);
 							row.insertCell(3).replaceChildren(blackboard);
-							row.classList.add("text-light")
 							fragment.appendChild(row);
 							break;
 					}

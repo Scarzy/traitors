@@ -51,19 +51,19 @@
 {% block body_attrs %}onload="get_whoami(); start_timers()"{% end %}
 
 {% block content %}
-	<h1 class="display-1 text-light" id="users_name">Name</h1>
-	<h1 class="display-3 text-light" id="users_score">123</h1>
+	<h1 class="display-1 traitors-font" id="users_name">Name</h1>
+	<h1 class="display-3 traitors-font" id="users_score">123</h1>
 	<div class="role-reveal-wrapper px-3">
 	  <div class="role-display">
-	    <span class="role-hidden text-white-50 fs-4">Role Hidden</span>
+	    <span class="role-hidden text-white-50 fs-4 traitors-font">Role Hidden</span>
 	    {% if is_traitor %}
-	      <span class="role-revealed display-5 fw-bold text-danger">Traitor</span>
+	      <span class="role-revealed display-5 fw-bold text-danger traitors-font">Traitor</span>
 	    {% else %}
-	      <span class="role-revealed display-5 fw-bold text-info">Faithful</span>
+	      <span class="role-revealed display-5 fw-bold text-info traitors-font">Faithful</span>
 	    {% end %}
 	  </div>
 	
-	  <button type="button" class="btn btn-primary w-100 btn-hold-reveal" oncontextmenu="return false;">
+	  <button type="button" class="btn btn-primary w-100 btn-hold-reveal traitors-font" oncontextmenu="return false;">
 	    Press &amp; Hold to Reveal Role
 	  </button>
 	</div>

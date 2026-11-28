@@ -67,9 +67,12 @@ const get_scores = function () {
 				out.forEach(
 					function (user, i) {
 						var row = document.createElement("tr");
-						row.insertCell(0).innerHTML = user["name"];
+						var name = document.createElement("h4");
+						name.innerHTML = user["name"];
+						name.classList.add("traitors-font");
+						row.insertCell(0).replaceChildren(name);
 						insert_action_buttons(row.insertCell(1), i, user);
-						row.classList.add("text-light");
+						row.classList.add("traitors-font");
 						fragment.appendChild(row);
 					}
 			)
