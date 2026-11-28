@@ -52,6 +52,8 @@ def make_app():
         (r"/manage", ManagePageHandler),
         (r"/user", UserPageHandler),
         (r"/users", UsersHandler),
+        (r"/traitors", TraitorsListHandler),
+        (r"/peoples", PeopleListHandler),
         (r"/whoami", WhoAmIHandler),
         (r"/users/([0-9]+)", UsersHandler),
         (r"/action/([0-9]+)", ActionHandler),
@@ -132,6 +134,7 @@ class PageHandler(tornado.web.RequestHandler):
         namespace["is_traitor"] = self.is_traitor
         namespace["is_logged_in"] = self.is_logged_in
         namespace["is_admin"] = self.is_admin
+        #namespace["is_scorer"] = self.is_scorer
         return namespace
 
 class BaseHandler(PageHandler):
@@ -271,6 +274,34 @@ class UsersHandler(AdminHandler):
         cursor.execute("UPDATE christmasawake2026 SET role=%s WHERE id=%s",(role,slug))
         conn.commit()
         self.write("{}")
+
+class TraitorsListHandler(TraitorHandler):
+    @tornado.web.authenticated
+    def get(self):
+        user,password = load_mysql_creds()
+        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
+        cursor = conn.cursor()
+        cursor.execute("SELECT name FROM christmasawake2026 WHERE role='traitor'")
+        res = cursor.fetchall()
+        random.shuffle(res)
+        ret = ""
+        for traitor in res:
+            ret = ret + traitor[0] + "<br>"
+        self.write({'resp': ret})
+
+class PeopleListHandler(BaseHandler):
+    @tornado.web.authenticated
+    def get(self):
+        user,password = load_mysql_creds()
+        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
+        cursor = conn.cursor()
+        cursor.execute("SELECT name FROM christmasawake2026")
+        res = random.sample(cursor.fetchall(), k=random.randrange(1,10))
+        random.shuffle(res)
+        ret = ""
+        for person in res:
+            ret = ret + person[0] + "<br>"
+        self.write({'resp': ret})
 
 class ActionHandler(BaseHandler):
     @tornado.web.authenticated

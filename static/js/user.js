@@ -11,16 +11,25 @@ var get_whoami = function() {
 
 var start_timers = function() {
 	setInterval(get_whoami, 60000);
-	setInterval(get_voting_valid, 1000);
 }
 
-var get_voting_valid = function() {
-	fetch("/votingtime")
+var get_traitors = function() {
+	fetch("/traitors")
 	.then(res => res.json())
 	.then(out => {
-			//document.getElementById("murderoption").setAttribute("aria-disabled",(out["murderthreshold"] > 0) ? "true" : "false")
-			//document.getElementById("banishoption").setAttribute("aria-disabled",(out["banishthreshold"] > 0) ? "true" : "false")
+			document.getElementById("peoplelist").innerHTML = out["resp"]
 		}
 	)
 	.catch(err => console.log(err))
 }
+
+var get_people = function() {
+	fetch("/peoples")
+	.then(res => res.json())
+	.then(out => {
+			document.getElementById("peoplelist").innerHTML = out["resp"]
+		}
+	)
+	.catch(err => console.log(err))
+}
+
