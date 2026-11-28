@@ -41,7 +41,6 @@ def make_app():
         (r"/(favicon\.ico)",tornado.web.StaticFileHandler,{"path": os.path.join(os.path.dirname(__file__),"static","images"), "default_filename": "favicon.ico"}),
         (r"/", ScoreboardHandler),
         (r"/login", LoginHandler),
-        (r"/scorer", ScorerHandler),
         (r"/scoreboard", ScoreboardHandler),
         (r"/schedule", SchedulePageHandler),
         (r"/timeline", ScheduleHandler),
@@ -70,6 +69,7 @@ def make_app():
         (r"/rules", RulesHandler),
         (r"/perks", PerksPageHandler),
         (r"/perkslist", PerksHandler),
+        (r"/userperks", UserPerksHandler),
         (r'/(.*\..*)', tornado.web.StaticFileHandler, {'path': "static"}),
         ],
         **settings)
@@ -130,6 +130,20 @@ class PageHandler(tornado.web.RequestHandler):
         return False
 
     @property
+    def is_scorer(self):
+        user_cookie = self.get_signed_cookie("user")
+        uuid_cookie = self.get_signed_cookie("uuid")
+        if not user_cookie or not uuid_cookie:
+            return False
+        user,password = load_mysql_creds()
+        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
+        cursor = conn.cursor()
+        cursor.execute("SELECT name,uid FROM christmasawake2026 WHERE (scorer=TRUE or admin=TRUE) AND name=%s AND uid=%s",(user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
+        if len(cursor.fetchall()) == 1:
+            return True
+        return False
+
+    @property
     def is_logged_in(self):
         return self.get_signed_cookie("uuid") and self.get_signed_cookie("user")
 
@@ -138,7 +152,7 @@ class PageHandler(tornado.web.RequestHandler):
         namespace["is_traitor"] = self.is_traitor
         namespace["is_logged_in"] = self.is_logged_in
         namespace["is_admin"] = self.is_admin
-        #namespace["is_scorer"] = self.is_scorer
+        namespace["is_scorer"] = self.is_scorer
         return namespace
 
 class BaseHandler(PageHandler):
@@ -180,9 +194,10 @@ class LoginHandler(BaseHandler):
         self.redirect("/user")
 
 class ScorerHandler(BaseHandler):
-    @tornado.web.authenticated
-    def get(self):
-        self.render("static/html/index.html")
+    def get_current_user(self):
+        if not self.is_logged_in:
+            return False
+        return self.is_scorer
 
 class ScoresHandler(ScorerHandler):
     def get(self):
@@ -299,6 +314,21 @@ class UsersHandler(AdminHandler):
         cursor.execute("UPDATE christmasawake2026 SET role=%s WHERE id=%s",(role,slug))
         conn.commit()
         self.write("{}")
+
+class UserPerksHandler(ScorerHandler):
+    @tornado.web.authenticated
+    def get(self):
+        user,password = load_mysql_creds()
+        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
+        cursor = conn.cursor()
+        cursor.execute("SELECT id,name,purchasedperks FROM christmasawake2026")
+        res = []
+        for row_id, row_name, raw_items in cursor.fetchall():
+            parsed_list = json.loads(raw_items) if raw_items else []
+            res.append((row_id,row_name,parsed_list))
+        keys = ["id", "name", "perks"]
+        data = [dict(zip(keys, row)) for row in res]
+        self.write(json.dumps(data))
 
 class TraitorsListHandler(TraitorHandler):
     @tornado.web.authenticated
@@ -601,10 +631,10 @@ class PerksHandler(BaseHandler):
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("SELECT cost FROM christmasawake2026_perks WHERE id=%s",(perkid,))
+        cursor.execute("SELECT cost,name FROM christmasawake2026_perks WHERE id=%s",(perkid,))
         perks_res = cursor.fetchall()
         if len(perks_res) == 0:
-            perks_res = [(0,),]
+            perks_res = [(0,""),]
         cursor.execute("SELECT score FROM christmasawake2026 WHERE name=%s AND uid=%s",(user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
         user_res = cursor.fetchall()
         if len(user_res) == 0:
@@ -616,6 +646,8 @@ class PerksHandler(BaseHandler):
             return
         else:
             cursor.execute("UPDATE christmasawake2026 SET score = score - %s WHERE name=%s AND uid=%s",(cost, user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
+            conn.commit()
+            cursor.execute("UPDATE christmasawake2026 SET purchasedperks = JSON_ARRAY_APPEND(purchasedperks, '$', %s) WHERE name=%s AND uid=%s",(perks_res[0][1], user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
             conn.commit()
             self.write("{}")
 

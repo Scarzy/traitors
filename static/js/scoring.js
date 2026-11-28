@@ -20,7 +20,7 @@ const score_user = function (user, index) {
 	.catch(err => console.error("Failed to update score:", err));
 };
 
-const insert_action_buttons = function (cell, index, user) {
+const insert_score_buttons = function (cell, index, user) {
 	const scoreId = `scoreoption-${index}`;
 	
 	const div = document.createElement("DIV");
@@ -58,8 +58,43 @@ const insert_action_buttons = function (cell, index, user) {
 	cell.appendChild(div);
 };
 
+const insert_perks_buttons = function (cell, index, user) {
+	const scoreId = `scoreoption-${index}`;
+	
+	const div = document.createElement("DIV");
+	div.classList.add("input-group", "mb-3");
+
+	const scorelabel = document.createElement("LABEL");
+	scorelabel.classList.add("input-group-text");
+	scorelabel.innerHTML = "Perks";
+	scorelabel.setAttribute("for", scoreId);
+	
+	const perkselect = document.createElement("SELECT");
+	perkselect.classList.add("form-select");
+	perkselect.id = scoreId;
+	for (let perk of user["perks"]) {
+		var option = document.createElement("OPTION");
+		option.text = perk;
+		option.value = perk;
+		perkselect.add(option);
+	}
+
+	const perkbutton = document.createElement("BUTTON");
+	perkbutton.type = "button";
+	perkbutton.classList.add("btn");
+	perkbutton.classList.add("btn-dark");
+	perkbutton.innerHTML = "Claim";
+	perkbutton.addEventListener("click", () => claim_perk(user, index));
+
+	div.appendChild(scorelabel);
+	div.appendChild(perkselect);
+	div.appendChild(perkbutton);
+	
+	cell.appendChild(div);
+};
+
 const get_scores = function () {
-	fetch("/scores")
+	fetch("/userperks")
 		.then(res => res.json())
 		.then(out => {
 				const tbody = document.getElementById("userstable");
@@ -67,12 +102,17 @@ const get_scores = function () {
 				out.forEach(
 					function (user, i) {
 						var row = document.createElement("tr");
+						row.classList.add("traitors-font");
+						
 						var name = document.createElement("h4");
 						name.innerHTML = user["name"];
 						name.classList.add("traitors-font");
 						row.insertCell(0).replaceChildren(name);
-						insert_action_buttons(row.insertCell(1), i, user);
-						row.classList.add("traitors-font");
+						
+						insert_score_buttons(row.insertCell(1), i, user);
+						
+						insert_perks_buttons(row.insertCell(2), i, user);
+						
 						fragment.appendChild(row);
 					}
 			)
