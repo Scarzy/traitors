@@ -179,9 +179,9 @@ class ScoresHandler(ScorerHandler):
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("SELECT id,name,score FROM christmasawake2026 ORDER BY score DESC")
+        cursor.execute("SELECT id,name,score,votedtobanish FROM christmasawake2026 ORDER BY score DESC")
         res = cursor.fetchall()
-        keys = ["id", "name", "score"]
+        keys = ["id", "name", "score", "banished"]
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data))
 

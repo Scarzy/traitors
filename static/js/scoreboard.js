@@ -10,20 +10,40 @@ var get_scores = function() {
 						case 0:
 							document.getElementById("firstplacename").textContent = score["name"]
 							document.getElementById("firstplacescore").textContent = score["score"]
+							document.getElementById("firstplacevotedfor").innerHTML = score["banished"]
 							break;
 						case 1:
 							document.getElementById("secondplacename").textContent = score["name"]
 							document.getElementById("secondplacescore").textContent = score["score"]
+							document.getElementById("secondplacevotedfor").innerHTML = score["banished"]
 							break;
 						case 2:
 							document.getElementById("thirdplacename").textContent = score["name"]
 							document.getElementById("thirdplacescore").textContent = score["score"]
+							document.getElementById("thirdplacevotedfor").innerHTML = score["banished"]
 							break;
 						default:
 							var row = document.createElement("tr");
-							row.insertCell(0).innerHTML = i
-							row.insertCell(1).innerHTML = score["name"]
-							row.insertCell(2).innerHTML = score["score"]
+							console.log(score)
+							var position = document.createElement("h4");
+							position.innerHTML = i + 1 // Position, not index
+							row.insertCell(0).replaceChildren(position);
+
+							var points = document.createElement("h4");
+							points.innerHTML = score["name"]
+							row.insertCell(1).replaceChildren(points);
+
+							var name = document.createElement("h4");
+							name.innerHTML = score["score"];
+							row.insertCell(2).replaceChildren(name);
+
+							var blackboard = document.createElement("div");
+							blackboard.classList.add("blackboard");
+							var heading = document.createElement("h4");
+							heading.classList.add("font-chalk");
+							heading.innerHTML = score["banished"];
+							blackboard.replaceChildren(heading);
+							row.insertCell(3).replaceChildren(blackboard);
 							row.classList.add("text-light")
 							fragment.appendChild(row);
 							break;
