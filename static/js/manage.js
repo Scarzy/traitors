@@ -149,38 +149,38 @@ const insert_action_buttons = function (cell, index, user) {
 	banishbutton.innerHTML = "Banish";
 	banishbutton.addEventListener("click", () => perform_action(user, "banish"));
 
-	const scorelabel = document.createElement("LABEL");
-	scorelabel.classList.add("input-group-text");
-	scorelabel.innerHTML = "Score";
-	scorelabel.setAttribute("for", scoreId);
-	
-	const scoreselect = document.createElement("SELECT");
-	scoreselect.classList.add("form-select");
-	scoreselect.id = scoreId;
-	for (let i = 100; i >= -100; i = i - 10) {
-		var option = document.createElement("OPTION");
-		option.text = i;
-		option.value = i;
-		if (i == 0) {
-			option.selected = true;
-		}
-		scoreselect.add(option);
-	}
+	//const scorelabel = document.createElement("LABEL");
+	//scorelabel.classList.add("input-group-text");
+	//scorelabel.innerHTML = "Score";
+	//scorelabel.setAttribute("for", scoreId);
+	//
+	//const scoreselect = document.createElement("SELECT");
+	//scoreselect.classList.add("form-select");
+	//scoreselect.id = scoreId;
+	//for (let i = 100; i >= -100; i = i - 10) {
+	//	var option = document.createElement("OPTION");
+	//	option.text = i;
+	//	option.value = i;
+	//	if (i == 0) {
+	//		option.selected = true;
+	//	}
+	//	scoreselect.add(option);
+	//}
 
-	const scorebutton = document.createElement("BUTTON");
-	scorebutton.type = "button";
-	scorebutton.classList.add("btn");
-	scorebutton.classList.add("btn-dark");
-	scorebutton.innerHTML = "Submit score";
-	scorebutton.addEventListener("click", () => score_user(user, index));
+	//const scorebutton = document.createElement("BUTTON");
+	//scorebutton.type = "button";
+	//scorebutton.classList.add("btn");
+	//scorebutton.classList.add("btn-dark");
+	//scorebutton.innerHTML = "Submit score";
+	//scorebutton.addEventListener("click", () => score_user(user, index));
 
 	div.appendChild(murderbutton);
 	div.appendChild(recruitbutton);
 	div.appendChild(banishbutton);
 	
-	div.appendChild(scorelabel);
-	div.appendChild(scoreselect);
-	div.appendChild(scorebutton);
+	//div.appendChild(scorelabel);
+	//div.appendChild(scoreselect);
+	//div.appendChild(scorebutton);
 	
 	cell.appendChild(div);
 };
@@ -194,10 +194,15 @@ const get_users = function () {
 				out.forEach(
 					function (user, i) {
 						var row = document.createElement("tr");
-						row.insertCell(0).innerHTML = user["name"];
+						row.classList.add("traitors-font");
+						
+						var name = document.createElement("h4");
+						name.classList.add("traitors-font");
+						name.innerHTML = user["name"]
+						row.insertCell(0).replaceChildren(name)
+						
 						insert_roles_buttons(row.insertCell(1), i, user);
 						insert_action_buttons(row.insertCell(2), i, user);
-						row.classList.add("text-light");
 						fragment.appendChild(row);
 					}
 			)
