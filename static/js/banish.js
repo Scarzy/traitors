@@ -1,5 +1,5 @@
-var get_scores = function() {
-	fetch("/scores")
+var get_banishable = function() {
+	fetch("/banishable")
 	.then(res => res.json())
 	.then(out => {
 			const banishselect = document.getElementById("banish-select");
@@ -7,23 +7,30 @@ var get_scores = function() {
 				function(score, i) {
 					var option = document.createElement("OPTION");
 					option.text = score["name"];
-					option.value = score["name"];
+					option.value = score["id"];
 					banishselect.add(option);
 				}
 			)
+			const banishbutton = document.getElementById("banish-button");
+			banishbutton.addEventListener("click", () => banish_action());
 		}
 	)
 	.catch(err => console.log(err))
 }
 
-var get_voting_valid = function() {
-	fetch("/votingtime")
-	.then(res => res.json())
-	.then(out => {
-			//document.getElementById("murderthreshold").textContent = out["murderthreshold"]
-			//document.getElementById("recruitthreshold").textContent = out["recruitthreshold"]
-			//document.getElementById("banishthreshold").textContent = out["banishthreshold"]
-		}
-	)
-	.catch(err => console.log(err))
-}
+const banish_action = function () {
+	fetch(`/banish/`.concat(document.getElementById("banish-select").value), {
+		method: "PATCH",
+		headers: {
+			"Content-Type": "application/json"
+		},
+		body: JSON.stringify({})
+	})
+	.then(res => {
+		if (!res.ok) throw new Error(`Server error: ${res.status}`);
+		return res.json();
+	})
+	.then(data => console.log(`Banished `, document.getElementById("banish-select").options[document.getElementById("banish-select").selectedIndex].text))
+	.catch(err => console.error("Failed to update role:", err));
+};
+

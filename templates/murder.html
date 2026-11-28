@@ -1,26 +1,24 @@
 {% extends "base.html" %}
 
 {% block head %}
-		<script src="/js/banish.js"></script>
+		<script src="/js/murder.js"></script>
 {% end %}
 
-{% block body_attrs %}onload="get_scores()"{% end %}
+{% block body_attrs %}onload="get_murderable()"{% end %}
 
 {% block content %}
 			<div class="row justify-content-center">
 				<div class="col-12 col-md-8 col-lg-5">
-					<form action="/banish" method="post">
-						<h1 class="h3 mb-3 traitors-font">Select Player</h1>
-						
-						<div class="mb-3">
-							<select class="form-select" id="banish-select"></select>
-						</div>
-						
-						<div class="d-flex gap-0">
-							<button class="w-50 btn btn-lg btn-primary traitors-font" type="submit">Murder</button>
-							<button class="w-50 btn btn-lg btn-primary traitors-font" type="submit">Recruit</button>
-						</div>
-					</form>
+					<h1 class="h3 mb-3 traitors-font">Select Player</h1>
+					
+					<div class="mb-3">
+						<select class="form-select" id="murder-select"></select>
+					</div>
+					
+					<div class="d-flex gap-0">
+						<button class="w-50 btn btn-lg btn-primary traitors-font" type="submit" id="murder-button">Murder</button>
+						<button class="w-50 btn btn-lg btn-primary traitors-font" type="submit" id="recruit-button">Recruit</button>
+					</div>
 				</div>
 			</div>
 {% end %}
