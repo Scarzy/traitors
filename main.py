@@ -44,6 +44,8 @@ def make_app():
         (r"/scorer", ScorerHandler),
         (r"/scoreboard", ScoreboardHandler),
         (r"/schedule", SchedulePageHandler),
+        (r"/timeline", ScheduleHandler),
+        (r"/activities", ActivitiesHandler),
         (r"/scores", ScoresHandler),
         (r"/scores/([0-9]+)", ScoresHandler),
         (r"/banishable", BanishableHandler),
@@ -240,8 +242,30 @@ class ScheduleHandler(BaseHandler):
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
         cursor.execute("SELECT id,start,end,activityid FROM christmasawake2026_schedule ORDER BY start ASC")
-        res = cursor.fetchall()
-        keys = ["id", "start", "end", "activityid"]
+        schedule_res = cursor.fetchall()
+        cursor.execute("SELECT activityid,name FROM christmasawake2026_activities")
+        activities_res = dict(cursor.fetchall())
+        activities_res[None] = ""
+        res = []
+        for slot in schedule_res:
+            res.append(slot + (activities_res[slot[3]],))
+        keys = ["id", "start", "end", "activityid", "activityname"]
+        data = [dict(zip(keys, row)) for row in res]
+        self.write(json.dumps(data, default=str))
+
+class ActivitiesHandler(BaseHandler):
+    def get(self):
+        user,password = load_mysql_creds()
+        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
+        cursor = conn.cursor()
+        cursor.execute("SELECT id,start,end,activityid FROM christmasawake2026_schedule ORDER BY start ASC")
+        schedule_res = cursor.fetchall()
+        cursor.execute("SELECT activityid,name FROM christmasawake2026_activities")
+        activities_res = dict(cursor.fetchall())
+        for slot in schedule_res:
+            slot.append(activities_res[slot[3]])
+        print(schedule_res)
+        keys = ["id", "start", "end", "activityid", "activityname"]
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data))
 

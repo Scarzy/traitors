@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
 {% block head %}
-	<script src="/js/scoreboard.js"></script>
+	<script src="/js/schedule.js"></script>
 
 {% end %}
 
-{% block body_attrs %}onload="get_scores(); start_timers()"{% end %}
+{% block body_attrs %}onload="get_schedule(); start_timers()"{% end %}
 
 {% block content %}
       <div class="table-responsive">
