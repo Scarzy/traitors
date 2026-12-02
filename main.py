@@ -219,9 +219,9 @@ class ScoresHandler(ScorerHandler):
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("SELECT id,name,score,votedtobanish,shieldcount FROM christmasawake2026 ORDER BY score DESC")
+        cursor.execute("SELECT id,name,score,votedtobanish,shieldcount,status FROM christmasawake2026 ORDER BY score DESC")
         res = cursor.fetchall()
-        keys = ["id", "name", "score", "banished", "shielded"]
+        keys = ["id", "name", "score", "banished", "shielded", "status"]
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data))
 
@@ -440,11 +440,11 @@ class MajorActionHandler(AdminHandler):
                 data = [dict(zip(keys, row)) for row in res]
                 thresholds = get_count_thresholds()
                 scores = get_scores()
-                cursor.execute("UPDATE christmasawake2026 SET role = 'faithful' WHERE deadcount=1")
+                cursor.execute("UPDATE christmasawake2026 SET role = 'faithful' WHERE deadcount>0")
                 conn.commit()
                 cursor.execute("UPDATE christmasawake2026 SET deadcount = deadcount - 1")
                 conn.commit()
-                cursor.execute("UPDATE christmasawake2026 SET deadcount = 0 WHERE deadcount<0")
+                cursor.execute("UPDATE christmasawake2026 SET deadcount = 0,status='' WHERE deadcount<=0")
                 conn.commit()
                 cursor.execute("UPDATE christmasawake2026 SET shieldcount = shieldcount - 1")
                 conn.commit()
@@ -454,7 +454,7 @@ class MajorActionHandler(AdminHandler):
                     if user["murdercount"] >= thresholds["murderthreshold"] and user["shieldcount"] <= 0:
                         cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(scores["murder"],user["id"]))
                         conn.commit()
-                        cursor.execute("UPDATE christmasawake2026 SET deadcount = 3 WHERE id=%s",(user["id"],))
+                        cursor.execute("UPDATE christmasawake2026 SET deadcount = 3,status='murdered' WHERE id=%s",(user["id"],))
                         conn.commit()
                     if user["banishcount"] >= thresholds["banishthreshold"]:
                         cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(scores["banish"],user["id"]))
@@ -480,6 +480,8 @@ class MajorActionHandler(AdminHandler):
                 cursor.execute("UPDATE christmasawake2026 SET votedtobanish = nextvotedtobanish, nextvotedtobanish = ''")
                 conn.commit()
                 cursor.execute("UPDATE christmasawake2026 SET score = score + pendingpoints")
+                conn.commit()
+                cursor.execute("UPDATE christmasawake2026 SET pendingpoints = 0")
                 conn.commit()
                 # Next many rows roll on the admin table
                 cursor.execute("UPDATE christmasawake2026_admin set active=NULL");

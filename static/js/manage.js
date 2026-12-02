@@ -33,6 +33,7 @@ const score_user = function (user, index) {
 		return res.json();
 	})
 	.then(data => console.log(`Updated ${user.name} score by ${score}`, data))
+	.then(alert(`Updated score for ${user.name}`))
 	.catch(err => console.error("Failed to update score:", err));
 };
 
@@ -49,6 +50,7 @@ const perform_action = function (user, action) {
 		return res.json();
 	})
 	.then(data => console.log(`Updated ${user.name} to ${action}`, data))
+	.then(alert(`Performed action ${action} on ${user.name}`))
 	.catch(err => console.error("Failed to update role:", err));
 };
 
@@ -66,6 +68,7 @@ const perform_major_action = function (action) {
 	})
 	.then(data => console.log(`Performed action ${action}`, data))
 	.then(get_users())
+	.then(alert(`Performed action ${action}`))
 	.catch(err => console.error("Failed to perform action:", err));
 };
 

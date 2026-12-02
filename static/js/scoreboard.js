@@ -46,32 +46,47 @@ var get_scores = function() {
 							var position = document.createElement("h4");
 							position.classList.add("traitors-font");
 							position.innerHTML = i + 1 // Position, not index
-							row.insertCell(0).replaceChildren(position);
+							row.insertCell(-1).replaceChildren(position);
 
 							var name = document.createElement("h4");
 							name.classList.add("traitors-font");
 							name.innerHTML = score["name"]
-							row.insertCell(1).replaceChildren(name)
+							row.insertCell(-1).replaceChildren(name)
+
+							var userstatus = document.createElement("img");
+							switch(score["status"]) {
+								case "murdered":
+									userstatus.src = "images/banner_murdered.png";
+									break;
+								case "banishedtraitor":
+									userstatus.src = "images/banner_banished_traitor.png";
+									break;
+								case "banishedfaithful":
+									userstatus.src = "images/banner_banished_faithful.png";
+									break;
+							}
+							userstatus.height = 40;
+							row.insertCell(-1).replaceChildren(userstatus)
 
 							var points = document.createElement("h4");
 							points.classList.add("traitors-font");
 							points.innerHTML = score["score"];
-							row.insertCell(2).replaceChildren(points);
+							row.insertCell(-1).replaceChildren(points);
 
 							var blackboard = document.createElement("div");
 							blackboard.classList.add("blackboard");
 							var heading = document.createElement("h4");
 							heading.classList.add("font-chalk");
-							heading.innerHTML = score["banished"];
+							heading.innerHTML = score["banished"] + " ";
 							blackboard.replaceChildren(heading);
-							row.insertCell(3).replaceChildren(blackboard);
+							row.insertCell(-1).replaceChildren(blackboard);
 
 							var shield = document.createElement("img");
 							if (score["shielded"] > 0) {
 								shield.src = "images/logo_shield_transparent.png";
 							}
 							shield.width = 40;
-							row.insertCell(4).replaceChildren(shield);
+							row.insertCell(-1).replaceChildren(shield);
 
 							fragment.appendChild(row);
 							break;
