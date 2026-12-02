@@ -53,8 +53,7 @@ def make_app():
         (r"/manage", ManagePageHandler),
         (r"/user", UserPageHandler),
         (r"/users", UsersHandler),
-        (r"/traitors", TraitorsListHandler),
-        (r"/peoples", PeopleListHandler),
+        (r"/messageoftheday", MessagesHandler),
         (r"/whoami", WhoAmIHandler),
         (r"/users/([0-9]+)", UsersHandler),
         (r"/action/([0-9]+)", ActionHandler),
@@ -364,32 +363,34 @@ class UserPerksHandler(ScorerHandler):
         self.write("{}")
         return
 
-class TraitorsListHandler(TraitorHandler):
+class MessagesHandler(BaseHandler):
     @tornado.web.authenticated
     def get(self):
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("SELECT name FROM christmasawake2026 WHERE role='traitor'")
-        res = cursor.fetchall()
-        random.shuffle(res)
-        ret = ""
-        for traitor in res:
-            ret = ret + traitor[0] + "<br>"
-        self.write({'resp': ret})
-
-class PeopleListHandler(BaseHandler):
-    @tornado.web.authenticated
-    def get(self):
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT name FROM christmasawake2026")
-        res = random.sample(cursor.fetchall(), k=random.randrange(1,10))
-        random.shuffle(res)
-        ret = ""
-        for person in res:
-            ret = ret + person[0] + "<br>"
+        if self.is_traitor:
+            ret = ""
+            cursor.execute("SELECT traitorsmessage FROM christmasawake2026_admin WHERE current=1")
+            res = cursor.fetchone()
+            ret = ret + res[0]
+            cursor.execute("SELECT name FROM christmasawake2026 WHERE role='traitor'")
+            res = cursor.fetchall()
+            random.shuffle(res)
+            ret = ret + "Your fellow traitors are:"
+            for traitor in res:
+                ret = ret + traitor[0] + "<br>"
+        else:
+            ret = ""
+            cursor.execute("SELECT faithfulmessage FROM christmasawake2026_admin WHERE active=1")
+            res = cursor.fetchone()
+            ret = ret + res[0]
+            cursor.execute("SELECT name FROM christmasawake2026")
+            res = random.sample(cursor.fetchall(), k=random.randrange(1,5))
+            random.shuffle(res)
+            ret = ret + "Some other people playing the game are:"
+            for person in res:
+                ret = ret + person[0] + "<br>"
         self.write({'resp': ret})
 
 class ActionHandler(BaseHandler):

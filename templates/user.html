@@ -19,6 +19,11 @@
     margin-bottom: 1rem;
   }
 
+  .role-display:has(#peoplelist) {
+    min-height: 30rem;
+    padding: 1rem;
+  }
+
   .role-display .role-revealed {
     display: none;
   }
@@ -48,7 +53,7 @@
 </style>
 {% end %}
 
-{% block body_attrs %}onload="update_logo(); get_whoami(); start_timers(); {% if is_traitor %}get_traitors(){% else %}get_people(){% end %}"{% end %}
+{% block body_attrs %}onload="update_logo(); get_whoami(); start_timers(); get_message()"{% end %}
 
 {% block content %}
 	<h1 class="display-1 traitors-font" id="users_name">Name</h1>
@@ -68,13 +73,13 @@
 	  </button>
 	</div>
 	<div class="role-reveal-wrapper px-3">
-	  <button type="button" class="btn btn-primary w-100 btn-hold-reveal traitors-font" oncontextmenu="return false;">
-	    Press &amp; Hold to Reveal Friends
-	  </button>
-
 	  <div class="role-display">
-	    <span class="role-hidden text-white-50 fs-4 traitors-font">Friends Hidden</span>
+	    <span class="role-hidden text-white-50 fs-4 traitors-font">Message Hidden</span>
 	    <span class="role-revealed text-white-50 fs-4 traitors-font" id="peoplelist"></span>
 	  </div>
+
+	  <button type="button" class="btn btn-primary w-100 btn-hold-reveal traitors-font" oncontextmenu="return false;">
+	    Press &amp; Hold to Reveal a message
+	  </button>
 	</div>
 {% end %}

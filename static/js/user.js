@@ -13,18 +13,8 @@ var start_timers = function() {
 	setInterval(get_whoami, 60000);
 }
 
-var get_traitors = function() {
-	fetch("/traitors")
-	.then(res => res.json())
-	.then(out => {
-			document.getElementById("peoplelist").innerHTML = out["resp"]
-		}
-	)
-	.catch(err => console.log(err))
-}
-
-var get_people = function() {
-	fetch("/peoples")
+var get_message = function() {
+	fetch("/messageoftheday")
 	.then(res => res.json())
 	.then(out => {
 			document.getElementById("peoplelist").innerHTML = out["resp"]
