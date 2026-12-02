@@ -371,7 +371,7 @@ class MessagesHandler(BaseHandler):
         cursor = conn.cursor()
         if self.is_traitor:
             ret = ""
-            cursor.execute("SELECT traitorsmessage FROM christmasawake2026_admin WHERE current=1")
+            cursor.execute("SELECT traitorsmessage FROM christmasawake2026_admin WHERE active=1")
             res = cursor.fetchone()
             ret = ret + res[0]
             cursor.execute("SELECT name FROM christmasawake2026 WHERE role='traitor'")
