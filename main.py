@@ -145,6 +145,20 @@ class PageHandler(tornado.web.RequestHandler):
         return False
 
     @property
+    def game_active(self):
+        user,password = load_mysql_creds()
+        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
+        cursor = conn.cursor()
+        cursor.execute("SELECT gameactive FROM christmasawake2026_admin WHERE (activerow='CURRENT')")
+        res = cursor.fetchall()
+        if len(res) != 1:
+            return False
+        print(res[0][0])
+        if res[0][0] == 1:
+            return True
+        return False
+
+    @property
     def is_logged_in(self):
         return self.get_signed_cookie("uuid") and self.get_signed_cookie("user")
 
@@ -378,21 +392,24 @@ class ActionHandler(BaseHandler):
     def patch(self, slug):
         action = tornado.escape.json_decode(self.request.body)["action"]
         column = "count"
+        user,password = load_mysql_creds()
+        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
+        cursor = conn.cursor()
         match(action):
             case "murder":
-                column = action + column
+                cursor.execute("UPDATE christmasawake2026 SET murdercount = murdercount + 1 WHERE id=%s",(slug,))
+                conn.commit()
                 pass
             case "recruit":
-                column = action + column
+                cursor.execute("UPDATE christmasawake2026 SET recruitcount = recruitcount + 1 WHERE id=%s",(slug,))
+                conn.commit()
                 pass
             case "banish":
-                column = action + column
+                cursor.execute("UPDATE christmasawake2026 SET banishcount = banishcount + 1 WHERE id=%s",(slug,))
+                conn.commit()
                 pass
             case "score":
                 score = int(tornado.escape.json_decode(self.request.body)["score"])
-                user,password = load_mysql_creds()
-                conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-                cursor = conn.cursor()
                 cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(score,slug))
                 conn.commit()
                 self.write("{}")
@@ -401,28 +418,25 @@ class ActionHandler(BaseHandler):
                 self.set_status(400)
                 self.write("Action unknown {}".format(action))
                 return
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("UPDATE christmasawake2026 SET %s = %s + 1 WHERE id=%s",(column,column,slug))
-        conn.commit()
         self.write("{}")
 
 class MajorActionHandler(AdminHandler):
     @tornado.web.authenticated
     def put(self):
+        user,password = load_mysql_creds()
+        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
+        cursor = conn.cursor()
         action = tornado.escape.json_decode(self.request.body)["action"]
         match(action):
             case "dayturnover":
-                user,password = load_mysql_creds()
-                conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-                cursor = conn.cursor()
                 cursor.execute("SELECT id,role,name,score,murdercount,recruitcount,banishcount,shieldcount FROM christmasawake2026")
                 res = cursor.fetchall()
                 keys = ["id","role","name","score","murdercount","recruitcount","banishcount", "shieldcount"]
                 data = [dict(zip(keys, row)) for row in res]
                 thresholds = get_count_thresholds()
                 scores = get_scores()
+                cursor.execute("UPDATE christmasawake2026 SET role = 'faithful' WHERE deadcount=1")
+                conn.commit()
                 cursor.execute("UPDATE christmasawake2026 SET deadcount = deadcount - 1")
                 conn.commit()
                 cursor.execute("UPDATE christmasawake2026 SET deadcount = 0 WHERE deadcount<0")
@@ -442,8 +456,13 @@ class MajorActionHandler(AdminHandler):
                         conn.commit()
                         cursor.execute("UPDATE christmasawake2026 SET deadcount = 3 WHERE id=%s",(user["id"],))
                         conn.commit()
-                        cursor.execute("UPDATE christmasawake2026 SET recruitable = False WHERE id=%s",(user["id"],))
-                        conn.commit()
+                        if user["role"] == "traitor":
+                            cursor.execute("UPDATE christmasawake2026 SET status = 'banishedtraitor' WHERE id=%s",(user["id"],))
+                            conn.commit()
+                            cursor.execute("UPDATE christmasawake2026 SET recruitable = False WHERE id=%s",(user["id"],))
+                        else:
+                            cursor.execute("UPDATE christmasawake2026 SET status = 'banishedfaithful' WHERE id=%s",(user["id"],))
+                            conn.commit()
                     if user["recruitcount"] >= thresholds["recruitthreshold"]:
                         cursor.execute("UPDATE christmasawake2026 SET role='traitor' WHERE id=%s",(user["id"],))
                         conn.commit()
@@ -456,6 +475,23 @@ class MajorActionHandler(AdminHandler):
                 cursor.execute("UPDATE christmasawake2026 SET votedtobanish = nextvotedtobanish, nextvotedtobanish = ''")
                 conn.commit()
                 cursor.execute("UPDATE christmasawake2026 SET score = score + pendingpoints")
+                conn.commit()
+                # Next many rows roll on the admin table
+                cursor.execute("UPDATE christmasawake2026_admin set active=NULL");
+                cursor.execute("UPDATE christmasawake2026_admin set active=1 WHERE next=1");
+                cursor.execute("SELECT id FROM christmasawake2026_admin WHERE next = 1 ORDER BY id ASC LIMIT 1 FOR UPDATE")
+                next_id = cursor.fetchone()
+                if next_id is None:
+                    next_id = (0,)
+                cursor.execute("SELECT id FROM christmasawake2026_admin WHERE id > %s ORDER BY id ASC LIMIT 1 FOR UPDATE", (next_id[0],))
+                following_row = cursor.fetchone()
+                cursor.execute("SELECT gameactive FROM christmasawake2026_admin WHERE next = 1")
+                gameactive = cursor.fetchone()
+                cursor.execute("UPDATE christmasawake2026_admin set next=NULL");
+                if following_row:
+                    cursor.execute("UPDATE christmasawake2026_admin SET next = 1 WHERE id = %s", (following_row[0],))
+                else:
+                    cursor.execute("INSERT INTO christmasawake2026_admin (next,gameactive) VALUES (1,%s)", (gameactive[0],))
                 conn.commit()
                 self.write("{}")
             case _:
@@ -618,9 +654,9 @@ class WhoAmIHandler(BaseHandler):
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("SELECT name,score,role,shieldcount FROM christmasawake2026 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
+        cursor.execute("SELECT name,score,role,status,shieldcount FROM christmasawake2026 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
         res = cursor.fetchall()
-        keys = ["name", "score", "role", "shieldcount"]
+        keys = ["name", "score", "role", "status", "shieldcount"]
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data))
 

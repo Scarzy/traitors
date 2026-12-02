@@ -4,9 +4,6 @@ var get_whoami = function() {
 	.then(out => {
 			document.getElementById("users_name").innerHTML = out[0]["name"]
 			document.getElementById("users_score").innerHTML = out[0]["score"]
-			if (out[0]["shieldcount"] > 0) {
-				document.getElementById("logoimage").src = "images/logo_shield_transparent.png"
-			}
 		}
 	)
 	.catch(err => console.log(err))
