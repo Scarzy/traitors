@@ -268,6 +268,11 @@ class SchedulePageHandler(BaseHandler):
     def get(self):
         self.render("schedule.html")
 
+def datetime_serializer(obj):
+    if isinstance(obj, datetime.datetime):
+        return obj.strftime("%H:%M")
+    return str(obj)
+
 class ScheduleHandler(BaseHandler):
     def get(self):
         user,password = load_mysql_creds()
@@ -283,7 +288,7 @@ class ScheduleHandler(BaseHandler):
             res.append(slot + (activities_res[slot[3]],))
         keys = ["id", "start", "end", "activityid", "activityname"]
         data = [dict(zip(keys, row)) for row in res]
-        self.write(json.dumps(data, default=str))
+        self.write(json.dumps(data, default=datetime_serializer))
 
 class ActivitiesHandler(BaseHandler):
     def get(self):
