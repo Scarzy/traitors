@@ -233,7 +233,7 @@ class ScoresHandler(ScorerHandler):
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + (%s / 2) WHERE id=%s and deadcount>0",(score,slug))
+        cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + (%s * (1 - (0.25 * deadcount))) WHERE id=%s and deadcount>0",(score,slug))
         cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s and deadcount<=0",(score,slug))
         conn.commit()
         self.write("{}")
@@ -424,7 +424,7 @@ class ActionHandler(BaseHandler):
                 pass
             case "score":
                 score = int(tornado.escape.json_decode(self.request.body)["score"])
-                cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + (%s / 2) WHERE id=%s and deadcount>0",(score,slug))
+                cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + (%s * (1 - (0.25 * deadcount))) WHERE id=%s and deadcount>0",(score,slug))
                 cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s and deadcount<=0",(score,slug))
                 conn.commit()
                 self.write("{}")
