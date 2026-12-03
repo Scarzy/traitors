@@ -298,13 +298,9 @@ class ActivitiesHandler(BaseHandler):
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("SELECT id,start,end,activityid FROM christmasawake2026_schedule ORDER BY start ASC")
-        schedule_res = cursor.fetchall()
-        cursor.execute("SELECT activityid,name FROM christmasawake2026_activities")
-        activities_res = dict(cursor.fetchall())
-        for slot in schedule_res:
-            slot.append(activities_res[slot[3]])
-        keys = ["id", "start", "end", "activityid", "activityname"]
+        cursor.execute("SELECT activityid,name,slotid FROM christmasawake2026_activities")
+        res = cursor.fetchall()
+        keys = ["activityid", "activityname", "slotid"]
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data))
 
@@ -708,6 +704,7 @@ class PerksHandler(BaseHandler):
             return False
         perkid = int(tornado.escape.json_decode(self.request.body)["perk"])
         cost = int(tornado.escape.json_decode(self.request.body)["cost"])
+        specialid = int(tornado.escape.json_decode(self.request.body)["specialid"])
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
@@ -730,11 +727,16 @@ class PerksHandler(BaseHandler):
         else:
             cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints - %s WHERE name=%s AND uid=%s",(cost, user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
             conn.commit()
-            if perk == "Shield":
-                cursor.execute("UPDATE christmasawake2026 SET shieldcount = 3 WHERE id=%s", (slug,))
-                conn.commit()
-            cursor.execute("UPDATE christmasawake2026 SET purchasedperks = JSON_ARRAY_APPEND(purchasedperks, '$', %s) WHERE name=%s AND uid=%s",(perks_res[0][1], user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
-            conn.commit()
+            match(perks_res[0][1]):
+                case "Shield":
+                    cursor.execute("UPDATE christmasawake2026 SET shieldcount = 3 WHERE name=%s and uid=%s", (user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
+                    conn.commit()
+                case "Activity vote":
+                    cursor.execute("UPDATE christmasawake2026_activities SET vote = vote + %s WHERE activityid=%s", (cost,specialid))
+                    conn.commit()
+                case _:
+                    cursor.execute("UPDATE christmasawake2026 SET purchasedperks = JSON_ARRAY_APPEND(purchasedperks, '$', %s) WHERE name=%s AND uid=%s",(perks_res[0][1], user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
+                    conn.commit()
             self.write("{}")
 
 async def main():
