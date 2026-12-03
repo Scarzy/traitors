@@ -374,6 +374,8 @@ class MessagesHandler(BaseHandler):
             cursor.execute("SELECT traitorsmessage FROM christmasawake2026_admin WHERE active=1")
             res = cursor.fetchone()
             ret = ret + res[0]
+            if ret != "":
+                ret = ret + "<br>"
             cursor.execute("SELECT name FROM christmasawake2026 WHERE role='traitor'")
             res = cursor.fetchall()
             random.shuffle(res)
@@ -385,6 +387,8 @@ class MessagesHandler(BaseHandler):
             cursor.execute("SELECT faithfulmessage FROM christmasawake2026_admin WHERE active=1")
             res = cursor.fetchone()
             ret = ret + res[0]
+            if ret != "":
+                ret = ret + "<br>"
             cursor.execute("SELECT name FROM christmasawake2026")
             res = random.sample(cursor.fetchall(), k=random.randrange(1,5))
             random.shuffle(res)
@@ -416,7 +420,8 @@ class ActionHandler(BaseHandler):
                 pass
             case "score":
                 score = int(tornado.escape.json_decode(self.request.body)["score"])
-                cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(score,slug))
+                cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + (%s / 2) WHERE id=%s and deadcount>0",(score,slug))
+                cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s and deadcount<=0",(score,slug))
                 conn.commit()
                 self.write("{}")
                 return
