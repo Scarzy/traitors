@@ -58,6 +58,9 @@ var get_scores = function() {
 								case "murdered":
 									userstatus.src = "images/banner_murdered.png";
 									break;
+								case "wounded":
+									userstatus.src = "images/banner_wounded.png";
+									break;
 								case "banishedtraitor":
 									userstatus.src = "images/banner_banished_traitor.png";
 									break;

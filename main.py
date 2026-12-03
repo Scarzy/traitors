@@ -448,9 +448,9 @@ class MajorActionHandler(AdminHandler):
                 banishedcount = 0
                 maxbanishable = 2
                 scores = get_scores()
-                cursor.execute("UPDATE christmasawake2026 SET role = 'faithful' WHERE deadcount>0")
+                cursor.execute("UPDATE christmasawake2026 SET role = 'faithful',murdervotes=0 WHERE deadcount>0")
                 conn.commit()
-                cursor.execute("UPDATE christmasawake2026 SET deadcount = deadcount - 1")
+                cursor.execute("UPDATE christmasawake2026 SET deadcount = deadcount - 1 WHERE deadcount>0")
                 conn.commit()
                 cursor.execute("UPDATE christmasawake2026 SET deadcount = 0,status='' WHERE deadcount<=0")
                 conn.commit()
@@ -459,7 +459,7 @@ class MajorActionHandler(AdminHandler):
                 cursor.execute("UPDATE christmasawake2026 SET shieldcount = 0 WHERE shieldcount<0")
                 conn.commit()
                 for user in data:
-                    if user["murdercount"] >= 0 and user["shieldcount"] <= 0:
+                    if user["murdercount"] > 0 and user["shieldcount"] <= 0:
                         if user["murdercount"] >= thresholds["murderthreshold"]:
                             cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(scores["murdered"],user["id"]))
                             cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE role='traitor'",(scores["murder"],))
@@ -468,7 +468,7 @@ class MajorActionHandler(AdminHandler):
                             conn.commit()
                         else:
                             # Some votes, but not enough, so go wounded, we also set banishvotes here as it would be blocked later
-                            cursor.execute("UPDATE christmasawake2026 SET deadcount = 1,status='wounded',banishvotes=1 WHERE id=%s",(user["id"],))
+                            cursor.execute("UPDATE christmasawake2026 SET deadcount=1,status='wounded',banishvotes=1 WHERE id=%s",(user["id"],))
                             conn.commit()
                     if user["banishcount"] >= thresholds["banishthreshold"] and banishedcount < maxbanishable:
                         cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(scores["banished"],user["id"]))
