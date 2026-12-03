@@ -96,11 +96,11 @@ def get_count_thresholds():
     return {"murderthreshold": murderthreshold, "recruitthreshold": recruitthreshold, "banishthreshold": banishthreshold}
 
 def get_scores():
-    return {"murdered": -100,
-            "banished": -100,
+    return {"murdered": -150,
+            "banished": -150,
             "murder": 50,
             "banish": 0,
-            "recruit": 0
+            "recruit": 50
             }
 
 class PageHandler(tornado.web.RequestHandler):
@@ -729,7 +729,7 @@ class PerksHandler(BaseHandler):
             conn.commit()
             match(perks_res[0][1]):
                 case "Shield":
-                    cursor.execute("UPDATE christmasawake2026 SET shieldcount = 3 WHERE name=%s and uid=%s", (user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
+                    cursor.execute("UPDATE christmasawake2026 SET shieldcount = 2 WHERE name=%s and uid=%s", (user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
                     conn.commit()
                 case "Activity vote":
                     cursor.execute("UPDATE christmasawake2026_activities SET vote = vote + %s WHERE activityid=%s", (cost,specialid))
