@@ -89,15 +89,18 @@ def get_count_thresholds():
     res = cursor.fetchall()
     traitorentries = len(res)
     
-    murderthreshold = math.ceil(2/3 * traitorentries)
-    recruitthreshold = math.ceil(2/3 * traitorentries)
-    banishthreshold = math.ceil(1/3 * totalentries)
+    murderthreshold = min(traitorentries,2)
+    recruitthreshold = min(traitorentries,2)
+    banishthreshold = math.ceil(1/5 * totalentries)
 
     return {"murderthreshold": murderthreshold, "recruitthreshold": recruitthreshold, "banishthreshold": banishthreshold}
 
 def get_scores():
-    return {"murder": -100,
-            "banish": -100,
+    return {"murdered": -100,
+            "banished": -100,
+            "murder": 50,
+            "banish": 0,
+            "recruit": 0
             }
 
 class PageHandler(tornado.web.RequestHandler):
@@ -230,7 +233,8 @@ class ScoresHandler(ScorerHandler):
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(score,slug))
+        cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + (%s / 2) WHERE id=%s and deadcount>0",(score,slug))
+        cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s and deadcount<=0",(score,slug))
         conn.commit()
         self.write("{}")
         return
@@ -440,11 +444,13 @@ class MajorActionHandler(AdminHandler):
         action = tornado.escape.json_decode(self.request.body)["action"]
         match(action):
             case "dayturnover":
-                cursor.execute("SELECT id,role,name,score,murdercount,recruitcount,banishcount,shieldcount FROM christmasawake2026")
+                cursor.execute("SELECT id,role,name,score,murdercount,recruitcount,banishcount,shieldcount FROM christmasawake2026 ORDER BY banishcount DESC")
                 res = cursor.fetchall()
                 keys = ["id","role","name","score","murdercount","recruitcount","banishcount", "shieldcount"]
                 data = [dict(zip(keys, row)) for row in res]
                 thresholds = get_count_thresholds()
+                banishedcount = 0
+                maxbanishable = 2
                 scores = get_scores()
                 cursor.execute("UPDATE christmasawake2026 SET role = 'faithful' WHERE deadcount>0")
                 conn.commit()
@@ -457,31 +463,35 @@ class MajorActionHandler(AdminHandler):
                 cursor.execute("UPDATE christmasawake2026 SET shieldcount = 0 WHERE shieldcount<0")
                 conn.commit()
                 for user in data:
-                    if user["murdercount"] >= thresholds["murderthreshold"] and user["shieldcount"] <= 0:
-                        cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(scores["murder"],user["id"]))
-                        conn.commit()
-                        cursor.execute("UPDATE christmasawake2026 SET deadcount = 3,status='murdered' WHERE id=%s",(user["id"],))
-                        conn.commit()
-                    if user["banishcount"] >= thresholds["banishthreshold"]:
-                        cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(scores["banish"],user["id"]))
-                        conn.commit()
+                    if user["murdercount"] >= 0 and user["shieldcount"] <= 0:
+                        if user["murdercount"] >= thresholds["murderthreshold"]:
+                            cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(scores["murdered"],user["id"]))
+                            cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE role='traitor'",(scores["murder"],))
+                            conn.commit()
+                            cursor.execute("UPDATE christmasawake2026 SET deadcount = 3,status='murdered' WHERE id=%s",(user["id"],))
+                            conn.commit()
+                        else:
+                            # Some votes, but not enough, so go wounded, we also set banishvotes here as it would be blocked later
+                            cursor.execute("UPDATE christmasawake2026 SET deadcount = 1,status='wounded',banishvotes=1 WHERE id=%s",(user["id"],))
+                            conn.commit()
+                    if user["banishcount"] >= thresholds["banishthreshold"] and banishedcount < maxbanishable:
+                        cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(scores["banished"],user["id"]))
                         cursor.execute("UPDATE christmasawake2026 SET deadcount = 3 WHERE id=%s",(user["id"],))
-                        conn.commit()
+                        banishedcount = banishedcount + 1
                         if user["role"] == "traitor":
                             cursor.execute("UPDATE christmasawake2026 SET status = 'banishedtraitor' WHERE id=%s",(user["id"],))
-                            conn.commit()
                             cursor.execute("UPDATE christmasawake2026 SET recruitable = False WHERE id=%s",(user["id"],))
                         else:
                             cursor.execute("UPDATE christmasawake2026 SET status = 'banishedfaithful' WHERE id=%s",(user["id"],))
-                            conn.commit()
+                        conn.commit()
                     if user["recruitcount"] >= thresholds["recruitthreshold"]:
                         cursor.execute("UPDATE christmasawake2026 SET role='traitor' WHERE id=%s",(user["id"],))
                         conn.commit()
                     cursor.execute("UPDATE christmasawake2026 SET murdercount=0,banishcount=0,recruitcount=0 WHERE id=%s",(user["id"],))
                     conn.commit()
-                cursor.execute("UPDATE christmasawake2026 SET murdervotes = 1 WHERE role='traitor'")
+                cursor.execute("UPDATE christmasawake2026 SET murdervotes = 1 WHERE deadcount=0 AND role='traitor'")
                 conn.commit()
-                cursor.execute("UPDATE christmasawake2026 SET banishvotes = 1")
+                cursor.execute("UPDATE christmasawake2026 SET banishvotes = 1 WHERE deadcount=0")
                 conn.commit()
                 cursor.execute("UPDATE christmasawake2026 SET votedtobanish = nextvotedtobanish, nextvotedtobanish = ''")
                 conn.commit()
