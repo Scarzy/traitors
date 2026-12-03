@@ -379,7 +379,7 @@ class MessagesHandler(BaseHandler):
             cursor.execute("SELECT name FROM christmasawake2026 WHERE role='traitor'")
             res = cursor.fetchall()
             random.shuffle(res)
-            ret = ret + "Your fellow traitors are:"
+            ret = ret + "Your fellow traitors are:<br>"
             for traitor in res:
                 ret = ret + traitor[0] + "<br>"
         else:
@@ -392,7 +392,7 @@ class MessagesHandler(BaseHandler):
             cursor.execute("SELECT name FROM christmasawake2026")
             res = random.sample(cursor.fetchall(), k=random.randrange(1,5))
             random.shuffle(res)
-            ret = ret + "Some other people playing the game are:"
+            ret = ret + "Some other people playing the game are:<br>"
             for person in res:
                 ret = ret + person[0] + "<br>"
         self.write({'resp': ret})
