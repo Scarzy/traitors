@@ -469,8 +469,7 @@ class MajorActionHandler(AdminHandler):
                             cursor.execute("UPDATE christmasawake2026 SET deadcount = 3,status='murdered' WHERE id=%s",(user["id"],))
                             conn.commit()
                         else:
-                            # Some votes, but not enough, so go wounded, we also set banishvotes here as it would be blocked later
-                            cursor.execute("UPDATE christmasawake2026 SET deadcount=1,status='wounded',banishvotes=1 WHERE id=%s",(user["id"],))
+                            cursor.execute("UPDATE christmasawake2026 SET deadcount=1,status='wounded' WHERE id=%s",(user["id"],))
                             conn.commit()
                     if user["banishcount"] >= thresholds["banishthreshold"] and banishedcount < maxbanishable:
                         cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(scores["banished"],user["id"]))
@@ -487,9 +486,9 @@ class MajorActionHandler(AdminHandler):
                         conn.commit()
                     cursor.execute("UPDATE christmasawake2026 SET murdercount=0,banishcount=0,recruitcount=0 WHERE id=%s",(user["id"],))
                     conn.commit()
-                cursor.execute("UPDATE christmasawake2026 SET murdervotes = 1 WHERE deadcount=0 AND role='traitor'")
+                cursor.execute("UPDATE christmasawake2026 SET murdervotes = 1 WHERE role = 'traitor' AND (deadcount=0 OR (deadcount=1 AND status='wounded')) AND EXISTS (SELECT 1 FROM christmasawake2026_admin WHERE active = 1 AND murdersallowed = True)")
                 conn.commit()
-                cursor.execute("UPDATE christmasawake2026 SET banishvotes = 1 WHERE deadcount=0")
+                cursor.execute("UPDATE christmasawake2026 SET banishvotes = 1 WHERE (deadcount=0 OR (deadcount=1 AND status='wounded')) AND EXISTS (SELECT 1 FROM christmasawake2026_admin WHERE active = 1 AND banishallowed = True)")
                 conn.commit()
                 cursor.execute("UPDATE christmasawake2026 SET votedtobanish = nextvotedtobanish, nextvotedtobanish = ''")
                 conn.commit()
