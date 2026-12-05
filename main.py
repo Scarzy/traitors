@@ -157,7 +157,6 @@ class PageHandler(tornado.web.RequestHandler):
         res = cursor.fetchall()
         if len(res) != 1:
             return False
-        print(res[0][0])
         if res[0][0] == 1:
             return True
         return False
@@ -196,17 +195,26 @@ class IndexHandler(BaseHandler):
 
 class LoginHandler(BaseHandler):
     def get(self, creds=None):
-        self.render("login.html")
+        self.render("login.html", name_in_use=False)
     
     def post(self):
         uuid_str = str(uuid.uuid4())
+        name = self.get_argument("name")
+        if name == None or name == "":
+            self.render("login.html",name_in_use=True)
+            return
         role = random.choices(["faithful","traitor"], weights=[86,14])[0] 
         if self.get_argument("not-traitor", default=None) == "not-traitor":
             role = "faithful"
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("INSERT INTO christmasawake2026 (name,uid,role) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE name = VALUES(name)",(self.get_argument("name"),uuid_str, role))
+        cursor.execute("SELECT * FROM christmasawake2026 WHERE name=%s",(name,))
+        res = cursor.fetchall()
+        if len(res) > 0:
+            self.render("login.html",name_in_use=True)
+            return
+        cursor.execute("INSERT INTO christmasawake2026 (name,uid,role) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE name = VALUES(name)",(name,uuid_str, role))
         conn.commit()
         self.set_signed_cookie("user",self.get_argument("name"))
         self.set_signed_cookie("uuid",uuid_str)
