@@ -30,7 +30,10 @@ const banish_action = function () {
 		if (!res.ok) throw new Error(`Server error: ${res.status}`);
 		return res.json();
 	})
-	.then(data => console.log(`Banished `, document.getElementById("banish-select").options[document.getElementById("banish-select").selectedIndex].text))
+	.then(data => {
+		console.log(`Banished `, document.getElementById("banish-select").options[document.getElementById("banish-select").selectedIndex].text)
+		alert(data["status"])
+	})
 	.catch(err => console.error("Failed to update role:", err));
 };
 

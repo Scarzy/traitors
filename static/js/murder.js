@@ -32,7 +32,10 @@ const murder_action = function () {
 		if (!res.ok) throw new Error(`Server error: ${res.status}`);
 		return res.json();
 	})
-	.then(data => console.log(`Banished `, document.getElementById("murder-select").options[document.getElementById("murder-select").selectedIndex].text))
+	.then(data => {
+		console.log(`Banished `, document.getElementById("murder-select").options[document.getElementById("murder-select").selectedIndex].text)
+		alert(data["status"])
+	})
 	.catch(err => console.error("Failed to update role:", err));
 };
 
@@ -48,7 +51,10 @@ const recruit_action = function () {
 		if (!res.ok) throw new Error(`Server error: ${res.status}`);
 		return res.json();
 	})
-	.then(data => console.log(`Banished `, document.getElementById("murder-select").options[document.getElementById("murder-select").selectedIndex].text))
+	.then(data => {
+		console.log(`Banished `, document.getElementById("murder-select").options[document.getElementById("murder-select").selectedIndex].text)
+		alert(data["status"])
+	})
 	.catch(err => console.error("Failed to update role:", err));
 };
 

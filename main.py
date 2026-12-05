@@ -573,6 +573,7 @@ class BanishHandler(BaseHandler):
         cursor = conn.cursor()
         cursor.execute("SELECT banishvotes FROM christmasawake2026 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
         res = cursor.fetchall()
+        ret = {'status': "You have used all your votes for today"}
         if len(res) == 0:
             res = [(0,),]
         if res[0][0] > 0:
@@ -587,7 +588,8 @@ class BanishHandler(BaseHandler):
             conn.commit()
             cursor.execute("UPDATE christmasawake2026 SET banishvotes = banishvotes - 1 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
             conn.commit()
-        self.write("{}")
+            ret = {'status': "Vote received"}
+        self.write(ret)
 
 class MurderPageHandler(TraitorHandler):
     @tornado.web.authenticated
@@ -602,6 +604,7 @@ class MurderHandler(TraitorHandler):
         cursor = conn.cursor()
         cursor.execute("SELECT murdervotes FROM christmasawake2026 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
         res = cursor.fetchall()
+        ret = {'status': "You have used all your votes for today"}
         if len(res) == 0:
             res = [(0,),]
         if res[0][0] > 0:
@@ -609,7 +612,8 @@ class MurderHandler(TraitorHandler):
             conn.commit()
             cursor.execute("UPDATE christmasawake2026 SET murdervotes = murdervotes - 1 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
             conn.commit()
-        self.write("{}")
+            ret = {'status': "Vote received"}
+        self.write(ret)
 
 class RecruitHandler(TraitorHandler):
     @tornado.web.authenticated
@@ -619,6 +623,7 @@ class RecruitHandler(TraitorHandler):
         cursor = conn.cursor()
         cursor.execute("SELECT murdervotes FROM christmasawake2026 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
         res = cursor.fetchall()
+        ret = {'status': "You have used all your votes for today"}
         if len(res) == 0:
             res = [(0,),]
         if res[0][0] > 0:
@@ -626,7 +631,8 @@ class RecruitHandler(TraitorHandler):
             conn.commit()
             cursor.execute("UPDATE christmasawake2026 SET murdervotes = murdervotes - 1 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
             conn.commit()
-        self.write("{}")
+            ret = {'status': "Vote received"}
+        self.write(ret)
 
 class RulesHandler(BaseHandler):
     def get(self):
