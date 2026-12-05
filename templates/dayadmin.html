@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block head %}
+		<script src="/js/dayadmin.js"></script>
+{% end %}
+
+{% block body_attrs %}onload="update_logo(); get_days(); add_major_action_listeners()"{% end %}
+
+{% block content %}
+		<div class="table-responsive">
+		  <table class="table table-striped table-sm traitors-font table-gold-borders">
+		    <thead>
+		      <tr>
+			<th scope="col"><h6 class="traitors-font" style="max-width: 70px;">Id</h6></th>
+			<th scope="col"><h6 class="traitors-font" style="max-width: 70px;">Active</h6></th>
+			<th scope="col"><h6 class="traitors-font" style="max-width: 70px;">Next</h6></th>
+			<th scope="col"><h6 class="traitors-font" style="max-width: 70px;">Game Active</h6></th>
+			<th scope="col"><h6 class="traitors-font" style="max-width: 70px;">Murders Allowed</h6></th>
+			<th scope="col"><h6 class="traitors-font" style="max-width: 70px;">Banish Allowed</h6></th>
+			<th scope="col"><h6 class="traitors-font">Faithful message</h6></th>
+			<th scope="col"><h6 class="traitors-font">Traitors message</h6></th>
+			<th scope="col"><h6 class="traitors-font">Submit</h6></th>
+		      </tr>
+		    </thead>
+		    <tbody id="daystable">
+		    </tbody>
+		  </table>
+		</div>
+		<button type="button" class="btn btn-danger" id="dayturnover">Roll the day</button>
+{% end %}

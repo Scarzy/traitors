@@ -51,6 +51,8 @@ def make_app():
         (r"/murderable", MurderableHandler),
         (r"/scoring", ScoringHandler),
         (r"/manage", ManagePageHandler),
+        (r"/dayadmin", DayAdminPageHandler),
+        (r"/days", DayAdminHandler),
         (r"/user", UserPageHandler),
         (r"/users", UsersHandler),
         (r"/messageoftheday", MessagesHandler),
@@ -526,6 +528,33 @@ class ManagePageHandler(AdminHandler):
     @tornado.web.authenticated
     def get(self):
         self.render("manage.html")
+
+class DayAdminPageHandler(AdminHandler):
+    @tornado.web.authenticated
+    def get(self):
+        self.render("dayadmin.html")
+
+class DayAdminHandler(AdminHandler):
+    @tornado.web.authenticated
+    def get(self):
+        user,password = load_mysql_creds()
+        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
+        cursor = conn.cursor()
+        cursor.execute("SELECT id,active,next,gameactive,murdersallowed,banishallowed,traitorsmessage,faithfulmessage FROM christmasawake2026_admin")
+        res = cursor.fetchall()
+        keys = ["id","active","next","gameactive","murdersallowed","banishallowed","traitorsmessage","faithfulmessage"]
+        data = [dict(zip(keys, row)) for row in res]
+        self.write(json.dumps(data))
+
+    @tornado.web.authenticated
+    def patch(self):
+        fields = tornado.escape.json_decode(self.request.body)
+        user,password = load_mysql_creds()
+        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
+        cursor = conn.cursor()
+        cursor.execute("UPDATE christmasawake2026_admin SET active=%s,next=%s,gameactive=%s,murdersallowed=%s,banishallowed=%s,faithfulmessage=%s,traitorsmessage=%s WHERE id=%s",(fields["active"] if fields["active"] else None, fields["next"] if fields["next"] else None, fields["gameactive"], fields["murdersallowed"], fields["banishallowed"], fields["faithfulmessage"], fields["traitorsmessage"], fields["id"]))
+        conn.commit()
+        self.write("{}")
 
 class UserPageHandler(BaseHandler):
     @tornado.web.authenticated
