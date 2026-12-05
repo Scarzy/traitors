@@ -44,9 +44,6 @@
                 <a class="nav-link {% if request.path == '/user' %}active{% end %}" href="/user">Home</a>
               </li>
               <li class="nav-item">
-                <a class="nav-link {% if request.path == '/scoreboard' %}active{% end %}" id="scoreboardoption" href="/scoreboard">Scoreboard</a>
-              </li>
-              <li class="nav-item">
                 <a class="nav-link {% if request.path == '/banish' %}active{% end %}" id="banishoption" href="/banishpage">Banish</a>
               </li>
               <li class="nav-item">
@@ -82,6 +79,9 @@
               </li>
               <li class="nav-item">
                 <a class="nav-link {% if request.path == '/schedule' %}active{% end %}" id="scheduleoption" href="/schedule">Schedule</a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link {% if request.path == '/scoreboard' %}active{% end %}" id="scoreboardoption" href="/scoreboard">Scoreboard</a>
               </li>
             </ul>
           </div>
