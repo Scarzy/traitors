@@ -107,6 +107,20 @@ def get_scores():
 
 class PageHandler(tornado.web.RequestHandler):
     @property
+    def roles_hidden(self):
+        # Ok, so logically this is inverted, it's stored elsewhere as revealed but here I use it as hidden. It's fine...
+        user,password = load_mysql_creds()
+        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
+        cursor = conn.cursor()
+        cursor.execute("SELECT rolesrevealed from christmasawake2026_admin WHERE active=1")
+        res = cursor.fetchone()
+        if res == None:
+            res = (0,)
+        if res[0] == 1:
+            return False
+        return True
+
+    @property
     def is_traitor(self):
         user_cookie = self.get_signed_cookie("user")
         uuid_cookie = self.get_signed_cookie("uuid")
@@ -167,6 +181,7 @@ class PageHandler(tornado.web.RequestHandler):
 
     def get_template_namespace(self):
         namespace = super().get_template_namespace()
+        namespace["roles_hidden"] = self.roles_hidden
         namespace["is_traitor"] = self.is_traitor
         namespace["is_logged_in"] = self.is_logged_in
         namespace["is_admin"] = self.is_admin
@@ -381,32 +396,35 @@ class MessagesHandler(BaseHandler):
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        if self.is_traitor:
-            ret = ""
-            cursor.execute("SELECT traitorsmessage FROM christmasawake2026_admin WHERE active=1")
-            res = cursor.fetchone()
-            ret = ret + res[0]
-            if ret != "":
-                ret = ret + "<br>"
-            cursor.execute("SELECT name FROM christmasawake2026 WHERE role='traitor'")
-            res = cursor.fetchall()
-            random.shuffle(res)
-            ret = ret + "Your fellow traitors are:<br>"
-            for traitor in res:
-                ret = ret + traitor[0] + "<br>"
+        if self.roles_hidden:
+            ret = "No message right now"
         else:
-            ret = ""
-            cursor.execute("SELECT faithfulmessage FROM christmasawake2026_admin WHERE active=1")
-            res = cursor.fetchone()
-            ret = ret + res[0]
-            if ret != "":
-                ret = ret + "<br>"
-            cursor.execute("SELECT name FROM christmasawake2026")
-            res = random.sample(cursor.fetchall(), k=random.randrange(1,5))
-            random.shuffle(res)
-            ret = ret + "Some other people playing the game are:<br>"
-            for person in res:
-                ret = ret + person[0] + "<br>"
+            if self.is_traitor:
+                ret = ""
+                cursor.execute("SELECT traitorsmessage FROM christmasawake2026_admin WHERE active=1")
+                res = cursor.fetchone()
+                ret = ret + res[0]
+                if ret != "":
+                    ret = ret + "<br>"
+                cursor.execute("SELECT name FROM christmasawake2026 WHERE role='traitor'")
+                res = cursor.fetchall()
+                random.shuffle(res)
+                ret = ret + "Your fellow traitors are:<br>"
+                for traitor in res:
+                    ret = ret + traitor[0] + "<br>"
+            else:
+                ret = ""
+                cursor.execute("SELECT faithfulmessage FROM christmasawake2026_admin WHERE active=1")
+                res = cursor.fetchone()
+                ret = ret + res[0]
+                if ret != "":
+                    ret = ret + "<br>"
+                cursor.execute("SELECT name FROM christmasawake2026")
+                res = random.sample(cursor.fetchall(), k=random.randrange(1,5))
+                random.shuffle(res)
+                ret = ret + "Some other people playing the game are:<br>"
+                for person in res:
+                    ret = ret + person[0] + "<br>"
         self.write({'resp': ret})
 
 class ActionHandler(BaseHandler):
@@ -721,6 +739,9 @@ class WhoAmIHandler(BaseHandler):
         res = cursor.fetchall()
         keys = ["name", "score", "role", "status", "shieldcount"]
         data = [dict(zip(keys, row)) for row in res]
+        if self.roles_hidden:
+            data[0]["role"] = "Hidden"
+            data[0]["status"] = "Hidden"
         self.write(json.dumps(data))
 
 class PerksPageHandler(BaseHandler):
