@@ -533,14 +533,20 @@ class MajorActionHandler(AdminHandler):
                     next_id = (0,)
                 cursor.execute("SELECT id FROM christmasawake2026_admin WHERE id > %s ORDER BY id ASC LIMIT 1 FOR UPDATE", (next_id[0],))
                 following_row = cursor.fetchone()
+                cursor.execute("SELECT gameactive FROM christmasawake2026_admin WHERE active = 1")
+                activegameactive = cursor.fetchone()
                 cursor.execute("SELECT gameactive FROM christmasawake2026_admin WHERE next = 1")
-                gameactive = cursor.fetchone()
+                nextgameactive = cursor.fetchone()
                 cursor.execute("UPDATE christmasawake2026_admin set next=NULL");
                 if following_row:
                     cursor.execute("UPDATE christmasawake2026_admin SET next = 1 WHERE id = %s", (following_row[0],))
                 else:
-                    cursor.execute("INSERT INTO christmasawake2026_admin (next,gameactive) VALUES (1,%s)", (gameactive[0],))
+                    cursor.execute("INSERT INTO christmasawake2026_admin (next,gameactive) VALUES (1,%s)", (nextgameactive[0],))
                 conn.commit()
+                if activegameactive[0] == 1 and nextgameactive[0] == 0:
+                    # The game is ending, award points to the traitors
+                    cursor.execute("UPDATE christmasawake2026 SET score = score + 250 where role='traitor' and deadcount=0")
+                    conn.commit()
                 self.write("{}")
             case _:
                 self.set_status(400)
@@ -567,9 +573,9 @@ class DayAdminHandler(AdminHandler):
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("SELECT id,active,next,gameactive,murdersallowed,banishallowed,traitorsmessage,faithfulmessage FROM christmasawake2026_admin")
+        cursor.execute("SELECT id,active,next,gameactive,rolesrevealed,murdersallowed,banishallowed,traitorsmessage,faithfulmessage FROM christmasawake2026_admin")
         res = cursor.fetchall()
-        keys = ["id","active","next","gameactive","murdersallowed","banishallowed","traitorsmessage","faithfulmessage"]
+        keys = ["id","active","next","gameactive","rolesrevealed","murdersallowed","banishallowed","traitorsmessage","faithfulmessage"]
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data))
 

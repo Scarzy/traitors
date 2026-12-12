@@ -97,6 +97,15 @@ const get_days = function () {
 						}
 						row.insertCell(-1).replaceChildren(gameactive)
 
+						var rolesrevealed = document.createElement("input");
+						rolesrevealed.classList.add("form-check-input");
+						rolesrevealed.id = `rolesrevealedfield${i}`
+						rolesrevealed.type = "checkbox"
+						if (day["rolesrevealed"] == 1) {
+							rolesrevealed.checked = true;
+						}
+						row.insertCell(-1).replaceChildren(rolesrevealed)
+
 						var murdersallowed = document.createElement("input");
 						murdersallowed.classList.add("form-check-input");
 						murdersallowed.id = `murdersfield${i}`
