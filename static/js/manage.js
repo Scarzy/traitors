@@ -93,7 +93,7 @@ const insert_roles_buttons = function (cell, index, user) {
 	faithfulbutton.addEventListener("change", () => update_role(user, "faithful"));
 
 	const faithfullabel = document.createElement("LABEL");
-	faithfullabel.classList.add("btn", "btn-secondary");
+	faithfullabel.classList.add("btn", "btn-outline-secondary");
 	faithfullabel.innerHTML = "Faithful";
 	faithfullabel.setAttribute("for", faithfulId);
 
@@ -107,7 +107,7 @@ const insert_roles_buttons = function (cell, index, user) {
 	traitorbutton.addEventListener("change", () => update_role(user, "traitor"));
 
 	const traitorlabel = document.createElement("LABEL");
-	traitorlabel.classList.add("btn", "btn-secondary");
+	traitorlabel.classList.add("btn", "btn-outline-secondary");
 	traitorlabel.innerHTML = "Traitor";
 	traitorlabel.setAttribute("for", traitorId);
 
@@ -121,8 +121,9 @@ const insert_roles_buttons = function (cell, index, user) {
 
 const insert_action_buttons = function (cell, index, user) {
 	const murderId = `murderoption-${index}`;
-	const banishId = `banishoption-${index}`;
 	const recruitId = `recruitoption-${index}`;
+	const banishId = `banishoption-${index}`;
+	const clearshieldId = `clearshieldoption-${index}`;
 	const scoreId = `scoreoption-${index}`;
 	
 	const div = document.createElement("DIV");
@@ -152,38 +153,18 @@ const insert_action_buttons = function (cell, index, user) {
 	banishbutton.innerHTML = "Banish";
 	banishbutton.addEventListener("click", () => perform_action(user, "banish"));
 
-	//const scorelabel = document.createElement("LABEL");
-	//scorelabel.classList.add("input-group-text");
-	//scorelabel.innerHTML = "Score";
-	//scorelabel.setAttribute("for", scoreId);
-	//
-	//const scoreselect = document.createElement("SELECT");
-	//scoreselect.classList.add("form-select");
-	//scoreselect.id = scoreId;
-	//for (let i = 100; i >= -100; i = i - 10) {
-	//	var option = document.createElement("OPTION");
-	//	option.text = i;
-	//	option.value = i;
-	//	if (i == 0) {
-	//		option.selected = true;
-	//	}
-	//	scoreselect.add(option);
-	//}
-
-	//const scorebutton = document.createElement("BUTTON");
-	//scorebutton.type = "button";
-	//scorebutton.classList.add("btn");
-	//scorebutton.classList.add("btn-dark");
-	//scorebutton.innerHTML = "Submit score";
-	//scorebutton.addEventListener("click", () => score_user(user, index));
+	const clearshieldbutton = document.createElement("BUTTON");
+	clearshieldbutton.type = "button";
+	clearshieldbutton.classList.add("btn");
+	clearshieldbutton.classList.add("btn-info");
+	clearshieldbutton.id = clearshieldId;
+	clearshieldbutton.innerHTML = "Remove Shield";
+	clearshieldbutton.addEventListener("click", () => perform_action(user, "clearshield"));
 
 	div.appendChild(murderbutton);
 	div.appendChild(recruitbutton);
 	div.appendChild(banishbutton);
-	
-	//div.appendChild(scorelabel);
-	//div.appendChild(scoreselect);
-	//div.appendChild(scorebutton);
+	div.appendChild(clearshieldbutton);
 	
 	cell.appendChild(div);
 };

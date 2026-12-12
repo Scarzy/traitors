@@ -448,6 +448,10 @@ class ActionHandler(BaseHandler):
                 cursor.execute("UPDATE christmasawake2026 SET banishcount = banishcount + 1 WHERE id=%s",(slug,))
                 conn.commit()
                 pass
+            case "clearshield":
+                cursor.execute("UPDATE christmasawake2026 SET shieldcount = 0 WHERE id=%s",(slug,))
+                conn.commit()
+                pass
             case "score":
                 score = int(tornado.escape.json_decode(self.request.body)["score"])
                 cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + (%s * (1 - (0.25 * deadcount))) WHERE id=%s and deadcount>0",(score,slug))
