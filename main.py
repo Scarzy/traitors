@@ -195,6 +195,8 @@ class IndexHandler(BaseHandler):
 
 class LoginHandler(BaseHandler):
     def get(self, creds=None):
+        if self.is_logged_in:
+            self.redirect("/user")
         self.render("login.html", name_in_use=False)
     
     def post(self):
