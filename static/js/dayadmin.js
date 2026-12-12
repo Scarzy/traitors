@@ -41,7 +41,7 @@ const perform_major_action = function (action) {
 		return res.json();
 	})
 	.then(data => console.log(`Performed action ${action}`, data))
-	.then(get_users())
+	.then(get_days())
 	.then(alert(`Performed action ${action}`))
 	.catch(err => console.error("Failed to perform action:", err));
 };
