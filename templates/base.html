@@ -88,7 +88,10 @@
         </div>
       </nav>
 
-      <img class="mb-4" src="/images/logo_transparent.png" alt="" width="200" id="logoimage">
+      <picture>
+	      <source srcset="/images/logo_transparent.webp" type="image/webp" id="logopicture">
+	      <img class="mb-4" src="/images/logo_transparent.png" alt="" width="200" id="logoimage">
+      </picture>
       {% block content %}{% end %}
       <p class="mt-5 mb-3 text-muted">This site requires cookies to function. No cookies are used other than those necessary for this site's operation &copy; 2026</p>
     </main>

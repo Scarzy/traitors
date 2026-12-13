@@ -11,34 +11,52 @@ var get_scores = function() {
 							document.getElementById("firstplacename").textContent = score["name"]
 							document.getElementById("firstplacescore").textContent = score["score"]
 							document.getElementById("firstplacevotedfor").textContent = score["banished"]
-							var shield = document.createElement("img");
 							if (score["shielded"] > 0) {
+								var picture = document.createElement("picture")
+								var source = document.createElement("source")
+								source.srcset = "images/logo_shield_transparent.webp";
+								source.type = "image/webp";
+								var shield = document.createElement("img");
 								shield.src = "images/logo_shield_transparent.png";
+								shield.width = 40;
+								picture.appendChild(source);
+								picture.appendChild(shield);
+								document.getElementById("firstplacename").appendChild(picture);
 							}
-							shield.width = 40;
-							document.getElementById("firstplacename").appendChild(shield);
 							break;
 						case 1:
 							document.getElementById("secondplacename").textContent = score["name"]
 							document.getElementById("secondplacescore").textContent = score["score"]
 							document.getElementById("secondplacevotedfor").textContent = score["banished"]
-							var shield = document.createElement("img");
 							if (score["shielded"] > 0) {
+								var picture = document.createElement("picture")
+								var source = document.createElement("source")
+								source.srcset = "images/logo_shield_transparent.webp";
+								source.type = "image/webp";
+								var shield = document.createElement("img");
 								shield.src = "images/logo_shield_transparent.png";
+								shield.width = 40;
+								picture.appendChild(source);
+								picture.appendChild(shield);
+								document.getElementById("secondplacename").appendChild(picture);
 							}
-							shield.width = 40;
-							document.getElementById("secondplacename").appendChild(shield);
 							break;
 						case 2:
 							document.getElementById("thirdplacename").textContent = score["name"]
 							document.getElementById("thirdplacescore").textContent = score["score"]
 							document.getElementById("thirdplacevotedfor").textContent = score["banished"]
-							var shield = document.createElement("img");
 							if (score["shielded"] > 0) {
+								var picture = document.createElement("picture")
+								var source = document.createElement("source")
+								source.srcset = "images/logo_shield_transparent.webp";
+								source.type = "image/webp";
+								var shield = document.createElement("img");
 								shield.src = "images/logo_shield_transparent.png";
+								shield.width = 40;
+								picture.appendChild(source);
+								picture.appendChild(shield);
+								document.getElementById("thirdplacename").appendChild(picture);
 							}
-							shield.width = 40;
-							document.getElementById("thirdplacename").appendChild(shield);
 							break;
 						default:
 							var row = document.createElement("tr");
@@ -84,12 +102,18 @@ var get_scores = function() {
 							blackboard.replaceChildren(heading);
 							row.insertCell(-1).replaceChildren(blackboard);
 
+							var picture = document.createElement("picture")
+							var source = document.createElement("source")
 							var shield = document.createElement("img");
 							if (score["shielded"] > 0) {
+								source.srcset = "images/logo_shield_transparent.webp";
+								source.type = "image/webp";
+								picture.appendChild(source);
+								picture.appendChild(shield);
 								shield.src = "images/logo_shield_transparent.png";
 							}
 							shield.width = 40;
-							row.insertCell(-1).replaceChildren(shield);
+							row.insertCell(-1).replaceChildren(picture);
 
 							fragment.appendChild(row);
 							break;
