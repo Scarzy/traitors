@@ -446,7 +446,7 @@ class MessagesHandler(BaseHandler):
                     ret = ret + person[0] + "<br>"
         self.write({'resp': ret})
 
-class ActionHandler(BaseHandler):
+class ActionHandler(AdminHandler):
     @tornado.web.authenticated
     def patch(self, slug):
         action = tornado.escape.json_decode(self.request.body)["action"]
