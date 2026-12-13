@@ -47,6 +47,18 @@ def cookies_secure():
 MAX_NAME_LENGTH = 40
 FORBIDDEN_NAME_CHARS = re.compile(r'[<>&"\x00-\x1f\x7f]')
 
+def clean_name(raw):
+    """Normalise a player name and return it, or None if it is not acceptable.
+    Rejects invisible / formatting characters (zero-width spaces, right-to-left overrides, ...) which
+    would let two players have names that look identical on the scoreboard."""
+    name = unicodedata.normalize("NFKC", raw).strip()
+    name = re.sub(r"\s+", " ", name)
+    if name == "" or len(name) > MAX_NAME_LENGTH or FORBIDDEN_NAME_CHARS.search(name):
+        return None
+    if any(unicodedata.category(ch) in ("Cc", "Cf", "Co", "Cs", "Cn", "Zl", "Zp") for ch in name):
+        return None
+    return name
+
 # The scoring UI offers -100..100; the server enforces the same range.
 MAX_SCORE_ADJUSTMENT = 100
 
@@ -302,13 +314,15 @@ class LoginHandler(BaseHandler):
         if datetime.datetime.fromtimestamp(float(value)) < datetime.datetime.now():
             self.render("login.html", name_in_use=False, error="Link no longer valid", valid_timestamp="")
             return
-        name = self.get_argument("name", default="")
-        if name == "":
+        # From here on a problem with the name re-shows the form, keeping the (still valid) link token.
+        name = clean_name(self.get_argument("name", default=""))
+        if name is None:
             self.render("login.html", name_in_use=False, error="Please enter a name", valid_timestamp="")
             return
         if len(name) > MAX_NAME_LENGTH or FORBIDDEN_NAME_CHARS.search(name):
             self.render("login.html", name_in_use=False,
-                        error="Names can be up to %d characters and cannot contain < > & or \"" % MAX_NAME_LENGTH, valid_timestamp="")
+                        error="Please enter a name of up to %d characters, without < > & or \" or invisible characters" % MAX_NAME_LENGTH,
+                        valid_timestamp=token)
             return
         role = random.choices(["faithful","traitor"], weights=[86,14])[0]
         if self.get_argument("not-traitor", default=None) == "not-traitor":
