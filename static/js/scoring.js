@@ -38,7 +38,7 @@ const claim_perk = function (user, index) {
 		}
 		return res.json();
 	})
-	.then(data => console.log(`Claimed ${user.name} perk of ${perk}`, data))
+	.then(data => { console.log(`Claimed ${user.name} perk of ${perk}`, data); get_scores(); })
 	.catch(err => console.error("Failed to update score:", err));
 };
 

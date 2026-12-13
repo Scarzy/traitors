@@ -23,12 +23,17 @@ const update_day = function (day, index) {
 		}
 		return res.json();
 	})
-	.then(data => console.log(`Updated day with id ${day.id}`, data))
-	.then(alert(`Updated day with id ${day.id}`))
-	.catch(err => console.error("Failed to update day:", err));
+	.then(data => {
+		console.log(`Updated day with id ${day.id}`, data);
+		alert(`Updated day with id ${day.id}`);
+	})
+	.catch(err => { console.error("Failed to update day:", err); alert("Failed to update day"); });
 };
 
 const perform_major_action = function (action) {
+	if (!confirm("Roll the day? This applies murders, banishments, scores and votes for everyone, and cannot be undone.")) {
+		return;
+	}
 	fetch(`/majoraction`, {
 		method: "PUT",
 		headers: {
@@ -36,14 +41,17 @@ const perform_major_action = function (action) {
 		},
 		body: JSON.stringify({ action: action })
 	})
-	.then(res => {
-		if (!res.ok) throw new Error(`Server error: ${res.status}`);
-		return res.json();
+	.then(res => res.text().then(text => ({ ok: res.ok, text: text })))
+	.then(result => {
+		if (!result.ok) {
+			alert(result.text && !result.text.startsWith("<") ? result.text : "The day could not be rolled. Nothing was changed.");
+			return;
+		}
+		console.log(`Performed action ${action}`);
+		alert(`Performed action ${action}`);
+		get_days();
 	})
-	.then(data => console.log(`Performed action ${action}`, data))
-	.then(get_days())
-	.then(alert(`Performed action ${action}`))
-	.catch(err => console.error("Failed to perform action:", err));
+	.catch(err => { console.error("Failed to perform action:", err); alert("The day could not be rolled."); });
 };
 
 const add_major_action_listeners = function () {
@@ -65,7 +73,7 @@ const get_days = function () {
 						var id = document.createElement("h5");
 						id.classList.add("traitors-font");
 						id.id = `idfield${i}`
-						id.innerHTML = day["id"]
+						id.textContent = day["id"]
 						row.insertCell(-1).replaceChildren(id)
 
 						var active = document.createElement("input");
@@ -140,7 +148,7 @@ const get_days = function () {
 						submitrow.type = "button";
 						submitrow.classList.add("btn");
 						submitrow.classList.add("btn-dark");
-						submitrow.innerHTML = "Submit";
+						submitrow.textContent = "Submit";
 						submitrow.addEventListener("click", () => update_day(day, i));
 						row.insertCell(-1).replaceChildren(submitrow)
 						
