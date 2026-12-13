@@ -676,7 +676,7 @@ class MajorActionHandler(AdminHandler):
                     activegameactive = cursor.fetchone()
                     cursor.execute("SELECT gameactive FROM christmasawake2026_admin WHERE next = 1")
                     nextgameactive = cursor.fetchone()
-                    if activegameactive[0] == 1 and nextgameactive[0] == 0:
+                    if activegameactive and nextgameactive and activegameactive[0] == 1 and nextgameactive[0] == 0:
                         # The game is ending, award points to the traitors
                         cursor.execute("UPDATE christmasawake2026 SET score = score + 250 where role='traitor' and deadcount=0")
                     # Next many rows roll on the admin table
@@ -735,7 +735,13 @@ class DayAdminHandler(AdminHandler):
 
     @tornado.web.authenticated
     def patch(self):
-        fields = tornado.escape.json_decode(self.request.body)
+        fields = self.json_body()
+        required = ("id","active","next","gameactive","rolesrevealed","murdersallowed","banishallowed","faithfulmessage","traitorsmessage")
+        missing = [k for k in required if k not in fields]
+        if missing:
+            self.set_status(400)
+            self.write("Missing fields: " + ", ".join(missing))
+            return
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
