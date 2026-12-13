@@ -870,46 +870,62 @@ class PerksHandler(BaseHandler):
 
     @tornado.web.authenticated
     def patch(self):
-        user_cookie = self.get_signed_cookie("user")
-        uuid_cookie = self.get_signed_cookie("uuid")
-        if not user_cookie or not uuid_cookie:
-            return False
-        perkid = int(tornado.escape.json_decode(self.request.body)["perk"])
-        cost = int(tornado.escape.json_decode(self.request.body)["cost"])
-        specialid = int(tornado.escape.json_decode(self.request.body)["specialid"])
+        name, uid = self.player_creds()
+        body = self.json_body()
+        perkid = self.int_field(body, "perk")
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("SELECT cost,name FROM christmasawake2026_perks WHERE id=%s",(perkid,))
-        perks_res = cursor.fetchall()
-        if len(perks_res) == 0:
-            perks_res = [(0,""),]
-        cursor.execute("SELECT score,pendingpoints FROM christmasawake2026 WHERE name=%s AND uid=%s",(user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
-        user_res = cursor.fetchall()
-        if len(user_res) == 0:
-            user_res = [(0,0),]
-        user_points = user_res[0][0]
-        if user_res[0][1] < 0:
-            user_points = user_points + user_res[0][1]
-        if cost < perks_res[0][0] or cost < 0 or cost > user_points:
-            # Do not award
-            self.set_status(400)
-            self.write("You must be able to pay the right price")
-            return
-        else:
-            cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints - %s WHERE name=%s AND uid=%s",(cost, user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
-            conn.commit()
-            match(perks_res[0][1]):
+        try:
+            cursor.execute("SELECT cost,name FROM christmasawake2026_perks WHERE id=%s",(perkid,))
+            perk = cursor.fetchone()
+            if perk is None:
+                self.set_status(400)
+                self.write("That perk does not exist")
+                return
+            list_price, perk_name = perk
+
+            activity_id = None
+            if perk_name == "Activity vote":
+                # The player chooses how many points to put behind an activity.
+                price = self.int_field(body, "cost")
+                activity_id = self.int_field(body, "specialid")
+                if price <= 0 or price > 10000:
+                    self.set_status(400)
+                    self.write("Choose a number of points between 1 and 10000")
+                    return
+                cursor.execute("SELECT activityid FROM christmasawake2026_activities WHERE activityid=%s AND slotid IS NULL",(activity_id,))
+                if cursor.fetchone() is None:
+                    self.set_status(400)
+                    self.write("That activity cannot be voted for")
+                    return
+            else:
+                # Fixed price: always charge the list price, never the client's number.
+                price = list_price
+
+            if price > 0:
+                # Check the balance and take the points in one statement.
+                cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints - %s WHERE name=%s AND uid=%s AND (score + LEAST(pendingpoints, 0)) >= %s",(price,name,uid,price))
+                if cursor.rowcount != 1:
+                    conn.rollback()
+                    self.set_status(400)
+                    self.write("You must be able to pay the right price")
+                    return
+
+            match(perk_name):
                 case "Shield":
-                    cursor.execute("UPDATE christmasawake2026 SET shieldcount = 2 WHERE name=%s and uid=%s", (user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
-                    conn.commit()
+                    cursor.execute("UPDATE christmasawake2026 SET shieldcount = 2 WHERE name=%s and uid=%s", (name, uid))
                 case "Activity vote":
-                    cursor.execute("UPDATE christmasawake2026_activities SET vote = vote + %s WHERE activityid=%s", (cost,specialid))
-                    conn.commit()
+                    cursor.execute("UPDATE christmasawake2026_activities SET vote = vote + %s WHERE activityid=%s", (price, activity_id))
                 case _:
-                    cursor.execute("UPDATE christmasawake2026 SET purchasedperks = JSON_ARRAY_APPEND(purchasedperks, '$', %s) WHERE name=%s AND uid=%s",(perks_res[0][1], user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
-                    conn.commit()
+                    cursor.execute("UPDATE christmasawake2026 SET purchasedperks = JSON_ARRAY_APPEND(purchasedperks, '$', %s) WHERE name=%s AND uid=%s",(perks_res[0][1], name, uid))
+            conn.commit()
             self.write("{}")
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
 async def main():
     app = make_app()

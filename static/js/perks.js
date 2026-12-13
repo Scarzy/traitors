@@ -6,18 +6,16 @@ const buy_perk = function (perkid, cost, specialid=null) {
 		},
 		body: JSON.stringify({ perk: perkid, cost: Number(cost), specialid: Number(specialid) })
 	})
-	.then(res => {
-		if (!res.ok) {
-			if (res.status == 400) {
-				alert(`You must be able to pay the price`);
-			} else {
-				throw new Error(`Server error: ${res.status}`);
-			}
+	.then(res => res.text().then(text => ({ ok: res.ok, status: res.status, text: text })))
+	.then(result => {
+		if (!result.ok) {
+			// Show the server's reason for plain-text refusals; anything HTML-looking is a generic error.
+			alert(result.status == 400 && result.text && !result.text.startsWith("<") ? result.text : "The purchase failed");
+			return;
 		}
-		return res.json();
+		alert("Purchase complete");
 	})
-	.then(data => console.log(`Updated ${user.name} to ${newRole}`, data))
-	.catch(err => console.error("Failed to update role:", err));
+	.catch(err => { console.error("Failed to buy perk:", err); alert("The purchase failed"); });
 };
 
 const get_perks = function () {
