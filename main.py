@@ -7,7 +7,7 @@ import uuid
 import math
 import json
 import yaml
-import struct
+import unicodedata
 import random
 import urllib
 import asyncio
@@ -297,33 +297,46 @@ class IndexHandler(BaseHandler):
         self.render("index.html")
 
 class LoginHandler(BaseHandler):
+    def link_is_valid(self, token):
+        """True if token is a login link token we signed that has not expired yet."""
+        if not token:
+            return False
+        value = tornado.web.decode_signed_value(
+            secret=_load_creds()["loginsecret"],
+            name="valid_until",
+            value=token,
+            max_age_days=1,
+        )
+        if value is None:
+            return False
+        try:
+            return datetime.datetime.fromtimestamp(float(value)) >= datetime.datetime.now()
+        except ValueError:
+            return False
+
     def get(self, creds=None):
         if self.is_logged_in:
             self.redirect("/user")
             return
-        self.render("login.html", name_in_use=False, error="", valid_timestamp=self.get_argument("v"))
+        token = self.get_argument("v", default="")
+        if token and not self.link_is_valid(token):
+            self.render("login.html", name_in_use=False, error="That link is no longer valid. Please scan the QR code again.", valid_timestamp="")
+            return
+        self.render("login.html", name_in_use=False, error="", valid_timestamp=token)
 
     def post(self):
-        uuid_str = str(uuid.uuid4())
-        value = tornado.web.decode_signed_value(
-            secret=_load_creds()["loginsecret"], 
-            name="valid_until", 
-            value=self.get_argument("authenticator"),
-            max_age_days=1, #300 / 86400,  # accepts fractions, e.g. 300 / 86400 for 5 minutes
-        )
-        if datetime.datetime.fromtimestamp(float(value)) < datetime.datetime.now():
-            self.render("login.html", name_in_use=False, error="Link no longer valid", valid_timestamp="")
+        token = self.get_argument("authenticator", default="")
+        if not self.link_is_valid(token):
+            self.render("login.html", name_in_use=False, error="That link is no longer valid. Please scan the QR code again.", valid_timestamp="")
             return
         # From here on a problem with the name re-shows the form, keeping the (still valid) link token.
         name = clean_name(self.get_argument("name", default=""))
         if name is None:
-            self.render("login.html", name_in_use=False, error="Please enter a name", valid_timestamp="")
-            return
-        if len(name) > MAX_NAME_LENGTH or FORBIDDEN_NAME_CHARS.search(name):
             self.render("login.html", name_in_use=False,
                         error="Please enter a name of up to %d characters, without < > & or \" or invisible characters" % MAX_NAME_LENGTH,
                         valid_timestamp=token)
             return
+        uuid_str = str(uuid.uuid4())
         role = random.choices(["faithful","traitor"], weights=[86,14])[0]
         if self.get_argument("not-traitor", default=None) == "not-traitor":
             role = "faithful"
@@ -333,7 +346,7 @@ class LoginHandler(BaseHandler):
         cursor.execute("SELECT * FROM christmasawake2026 WHERE name=%s",(name,))
         res = cursor.fetchall()
         if len(res) > 0:
-            self.render("login.html", name_in_use=True, error="", valid_timestamp="")
+            self.render("login.html", name_in_use=True, error="", valid_timestamp=token)
             return
         cursor.execute("INSERT INTO christmasawake2026 (name,uid,role) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE name = VALUES(name)",(name,uuid_str, role))
         conn.commit()
