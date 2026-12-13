@@ -45,6 +45,9 @@ def cookies_secure():
 MAX_NAME_LENGTH = 40
 FORBIDDEN_NAME_CHARS = re.compile(r'[<>&"\x00-\x1f\x7f]')
 
+# The scoring UI offers -100..100; the server enforces the same range.
+MAX_SCORE_ADJUSTMENT = 100
+
 # Minimum gap between two day rollovers, to stop a double click rolling the day twice.
 # Override with "rollovercooldown: <seconds>" in creds.yaml (0 disables it, e.g. for rehearsals).
 DEFAULT_ROLLOVER_COOLDOWN_SECONDS = 15
@@ -128,6 +131,11 @@ def get_scores():
             "banish": 0,
             "recruit": 50
             }
+
+def add_pending_points(cursor, player_id, score):
+    """Add points to a player's pending score. Players who are dead earn reduced points."""
+    cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + (%s * (1 - (0.25 * deadcount))) WHERE id=%s and deadcount>0",(score,player_id))
+    cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s and deadcount<=0",(score,player_id))
 
 class PageHandler(tornado.web.RequestHandler):
     @property
@@ -213,6 +221,12 @@ class PageHandler(tornado.web.RequestHandler):
             raise tornado.web.HTTPError(400, reason="Body must be a JSON object")
         return body
 
+    def int_field(self, body, key):
+        try:
+            return int(body[key])
+        except (KeyError, TypeError, ValueError):
+            raise tornado.web.HTTPError(400, reason="Field '%s' must be an integer" % key)
+
     def get_template_namespace(self):
         namespace = super().get_template_namespace()
         namespace["roles_hidden"] = self.roles_hidden
@@ -296,12 +310,15 @@ class ScoresHandler(ScorerHandler):
 
     @tornado.web.authenticated
     def patch(self, slug):
-        score = int(tornado.escape.json_decode(self.request.body)["score"])
+        score = self.int_field(self.json_body(), "score")
+        if not -MAX_SCORE_ADJUSTMENT <= score <= MAX_SCORE_ADJUSTMENT:
+            self.set_status(400)
+            self.write("Score must be between -%d and %d" % (MAX_SCORE_ADJUSTMENT, MAX_SCORE_ADJUSTMENT))
+            return
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + (%s * (1 - (0.25 * deadcount))) WHERE id=%s and deadcount>0",(score,slug))
-        cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s and deadcount<=0",(score,slug))
+        add_pending_points(cursor, slug, score)
         conn.commit()
         self.write("{}")
         return
@@ -493,10 +510,12 @@ class ActionHandler(AdminHandler):
                 conn.commit()
                 pass
             case "score":
-                score = int(tornado.escape.json_decode(self.request.body)["score"])
-                cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + (%s * (1 - (0.25 * deadcount))) WHERE id=%s and deadcount>0",(score,slug))
-                cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s and deadcount<=0",(score,slug))
-                conn.commit()
+                score = self.int_field(body, "score")
+                if not -MAX_SCORE_ADJUSTMENT <= score <= MAX_SCORE_ADJUSTMENT:
+                    self.set_status(400)
+                    self.write("Score must be between -%d and %d" % (MAX_SCORE_ADJUSTMENT, MAX_SCORE_ADJUSTMENT))
+                    return
+                add_pending_points(cursor, slug, score)
                 self.write("{}")
                 return
             case _:
