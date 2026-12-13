@@ -55,6 +55,9 @@ const perform_action = function (user, action) {
 };
 
 const perform_major_action = function (action) {
+	if (!confirm("Roll the day? This applies murders, banishments, scores and votes for everyone, and cannot be undone.")) {
+		return;
+	}
 	fetch(`/majoraction`, {
 		method: "PUT",
 		headers: {
@@ -62,14 +65,18 @@ const perform_major_action = function (action) {
 		},
 		body: JSON.stringify({ action: action })
 	})
-	.then(res => {
-		if (!res.ok) throw new Error(`Server error: ${res.status}`);
-		return res.json();
+	.then(res => res.text().then(text => ({ ok: res.ok, text: text })))
+	.then(result => {
+		if (!result.ok) {
+			// The server explains refusals (cooldown, no 'next' day); anything HTML-looking is a generic error.
+			alert(result.text && !result.text.startsWith("<") ? result.text : "The day could not be rolled. Nothing was changed.");
+			return;
+		}
+		console.log(`Performed action ${action}`);
+		alert(`Performed action ${action}`);
+		get_users();
 	})
-	.then(data => console.log(`Performed action ${action}`, data))
-	.then(get_users())
-	.then(alert(`Performed action ${action}`))
-	.catch(err => console.error("Failed to perform action:", err));
+	.catch(err => { console.error("Failed to perform action:", err); alert("The day could not be rolled."); });
 };
 
 const add_major_action_listeners = function () {

@@ -2,6 +2,7 @@
 
 import os
 import re
+import time
 import uuid
 import math
 import json
@@ -43,6 +44,14 @@ def cookies_secure():
 # as defence in depth.
 MAX_NAME_LENGTH = 40
 FORBIDDEN_NAME_CHARS = re.compile(r'[<>&"\x00-\x1f\x7f]')
+
+# Minimum gap between two day rollovers, to stop a double click rolling the day twice.
+# Override with "rollovercooldown: <seconds>" in creds.yaml (0 disables it, e.g. for rehearsals).
+DEFAULT_ROLLOVER_COOLDOWN_SECONDS = 15
+_last_rollover = None
+
+def rollover_cooldown():
+    return float(_load_creds().get("rollovercooldown", DEFAULT_ROLLOVER_COOLDOWN_SECONDS))
 
 def make_app():
     cookiesecret = load_cookie_creds()
@@ -193,6 +202,16 @@ class PageHandler(tornado.web.RequestHandler):
     @property
     def is_logged_in(self):
         return self.get_signed_cookie("uuid") and self.get_signed_cookie("user")
+
+    def json_body(self):
+        """Parsed JSON request body as a dict. Raises HTTPError(400) if it is not valid."""
+        try:
+            body = tornado.escape.json_decode(self.request.body)
+        except ValueError:
+            raise tornado.web.HTTPError(400, reason="Body must be valid JSON")
+        if not isinstance(body, dict):
+            raise tornado.web.HTTPError(400, reason="Body must be a JSON object")
+        return body
 
     def get_template_namespace(self):
         namespace = super().get_template_namespace()
@@ -489,93 +508,110 @@ class ActionHandler(AdminHandler):
 class MajorActionHandler(AdminHandler):
     @tornado.web.authenticated
     def put(self):
+        global _last_rollover
+        action = self.json_body().get("action")
+        # Although only 1 action is currently supported, keep the option for multiple of them open for future features
+        permitted_actions = ["dayturnover",]
+        if action not in permitted_actions:
+            self.set_status(400)
+            self.write("Action unknown")
+            return
+
+        # Guard against a double click rolling the day twice.
+        now = time.monotonic()
+        cooldown = rollover_cooldown()
+        if _last_rollover is not None and now - _last_rollover < cooldown:
+            self.set_status(429)
+            self.write("The day was only just rolled. Wait %d seconds before rolling it again." % cooldown)
+            return
+
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        action = tornado.escape.json_decode(self.request.body)["action"]
         match(action):
             case "dayturnover":
-                cursor.execute("SELECT id,role,name,score,murdercount,recruitcount,banishcount,shieldcount FROM christmasawake2026 ORDER BY banishcount DESC")
-                res = cursor.fetchall()
-                keys = ["id","role","name","score","murdercount","recruitcount","banishcount", "shieldcount"]
-                data = [dict(zip(keys, row)) for row in res]
-                thresholds = get_count_thresholds()
-                banishedcount = 0
-                maxbanishable = 2
-                scores = get_scores()
-                cursor.execute("UPDATE christmasawake2026 SET role = 'faithful',murdervotes=0 WHERE deadcount>0")
-                conn.commit()
-                cursor.execute("UPDATE christmasawake2026 SET deadcount = deadcount - 1 WHERE deadcount>0")
-                conn.commit()
-                cursor.execute("UPDATE christmasawake2026 SET deadcount = 0,status='' WHERE deadcount<=0")
-                conn.commit()
-                cursor.execute("UPDATE christmasawake2026 SET shieldcount = shieldcount - 1")
-                conn.commit()
-                cursor.execute("UPDATE christmasawake2026 SET shieldcount = 0 WHERE shieldcount<0")
-                conn.commit()
-                for user in data:
-                    if user["murdercount"] > 0 and user["shieldcount"] <= 0:
-                        if user["murdercount"] >= thresholds["murderthreshold"]:
-                            cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(scores["murdered"],user["id"]))
-                            cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE role='traitor'",(scores["murder"],))
-                            conn.commit()
-                            cursor.execute("UPDATE christmasawake2026 SET deadcount = 3,status='murdered' WHERE id=%s",(user["id"],))
-                            conn.commit()
-                        else:
-                            cursor.execute("UPDATE christmasawake2026 SET deadcount=1,status='wounded' WHERE id=%s",(user["id"],))
-                            conn.commit()
-                    if user["banishcount"] >= thresholds["banishthreshold"] and banishedcount < maxbanishable:
-                        cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(scores["banished"],user["id"]))
-                        cursor.execute("UPDATE christmasawake2026 SET deadcount = 3 WHERE id=%s",(user["id"],))
-                        banishedcount = banishedcount + 1
-                        if user["role"] == "traitor":
-                            cursor.execute("UPDATE christmasawake2026 SET status = 'banishedtraitor' WHERE id=%s",(user["id"],))
-                            cursor.execute("UPDATE christmasawake2026 SET recruitable = False WHERE id=%s",(user["id"],))
-                        else:
-                            cursor.execute("UPDATE christmasawake2026 SET status = 'banishedfaithful' WHERE id=%s",(user["id"],))
-                        conn.commit()
-                    if user["recruitcount"] >= thresholds["recruitthreshold"]:
-                        cursor.execute("UPDATE christmasawake2026 SET role='traitor' WHERE id=%s",(user["id"],))
-                        conn.commit()
-                    cursor.execute("UPDATE christmasawake2026 SET murdercount=0,banishcount=0,recruitcount=0 WHERE id=%s",(user["id"],))
+                try:
+                    # Refuse to start if the day table is not in a state the rollover can handle.
+                    cursor.execute("SELECT id FROM christmasawake2026_admin WHERE next = 1")
+                    if cursor.fetchone() is None:
+                        self.set_status(409)
+                        self.write("No day is marked as 'next' in the day table, so there is nothing to roll to. Nothing was changed.")
+                        return
+
+                    # Everything below is one transaction: either the whole day rolls or nothing changes.
+                    cursor.execute("SELECT id,role,name,score,murdercount,recruitcount,banishcount,shieldcount FROM christmasawake2026 ORDER BY banishcount DESC")
+                    res = cursor.fetchall()
+                    keys = ["id","role","name","score","murdercount","recruitcount","banishcount", "shieldcount"]
+                    data = [dict(zip(keys, row)) for row in res]
+                    thresholds = get_count_thresholds()
+                    banishedcount = 0
+                    maxbanishable = 2
+                    scores = get_scores()
+                    cursor.execute("UPDATE christmasawake2026 SET role = 'faithful',murdervotes=0 WHERE deadcount>0")
+                    cursor.execute("UPDATE christmasawake2026 SET deadcount = deadcount - 1 WHERE deadcount>0")
+                    cursor.execute("UPDATE christmasawake2026 SET deadcount = 0,status='' WHERE deadcount<=0")
+                    cursor.execute("UPDATE christmasawake2026 SET shieldcount = shieldcount - 1")
+                    cursor.execute("UPDATE christmasawake2026 SET shieldcount = 0 WHERE shieldcount<0")
+                    for user in data:
+                        if user["murdercount"] > 0 and user["shieldcount"] <= 0:
+                            if user["murdercount"] >= thresholds["murderthreshold"]:
+                                cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(scores["murdered"],user["id"]))
+                                cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE role='traitor'",(scores["murder"],))
+                                cursor.execute("UPDATE christmasawake2026 SET deadcount = 3,status='murdered' WHERE id=%s",(user["id"],))
+                            else:
+                                cursor.execute("UPDATE christmasawake2026 SET deadcount=1,status='wounded' WHERE id=%s",(user["id"],))
+                        if user["banishcount"] >= thresholds["banishthreshold"] and banishedcount < maxbanishable:
+                            cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s",(scores["banished"],user["id"]))
+                            cursor.execute("UPDATE christmasawake2026 SET deadcount = 3 WHERE id=%s",(user["id"],))
+                            banishedcount = banishedcount + 1
+                            if user["role"] == "traitor":
+                                cursor.execute("UPDATE christmasawake2026 SET status = 'banishedtraitor' WHERE id=%s",(user["id"],))
+                                cursor.execute("UPDATE christmasawake2026 SET recruitable = False WHERE id=%s",(user["id"],))
+                            else:
+                                cursor.execute("UPDATE christmasawake2026 SET status = 'banishedfaithful' WHERE id=%s",(user["id"],))
+                        if user["recruitcount"] >= thresholds["recruitthreshold"]:
+                            cursor.execute("UPDATE christmasawake2026 SET role='traitor' WHERE id=%s",(user["id"],))
+                        cursor.execute("UPDATE christmasawake2026 SET murdercount=0,banishcount=0,recruitcount=0 WHERE id=%s",(user["id"],))
+                    # Unused votes from the previous day (and anything held by the dead) do not carry over.
+                    cursor.execute("UPDATE christmasawake2026 SET murdervotes = 0, banishvotes = 0")
+                    cursor.execute("UPDATE christmasawake2026 SET murdervotes = 1 WHERE role = 'traitor' AND (deadcount=0 OR (deadcount=1 AND status='wounded')) AND EXISTS (SELECT 1 FROM christmasawake2026_admin WHERE active = 1 AND murdersallowed = True)")
+                    cursor.execute("UPDATE christmasawake2026 SET banishvotes = 1 WHERE (deadcount=0 OR (deadcount=1 AND status='wounded')) AND EXISTS (SELECT 1 FROM christmasawake2026_admin WHERE active = 1 AND banishallowed = True)")
+                    cursor.execute("UPDATE christmasawake2026 SET votedtobanish = nextvotedtobanish, nextvotedtobanish = ''")
+                    cursor.execute("UPDATE christmasawake2026 SET score = score + pendingpoints")
+                    cursor.execute("UPDATE christmasawake2026 SET pendingpoints = 0")
+                    # Next many rows roll on the admin table
+                    cursor.execute("UPDATE christmasawake2026_admin set active=NULL");
+                    cursor.execute("UPDATE christmasawake2026_admin set active=1 WHERE next=1");
+                    cursor.execute("SELECT id FROM christmasawake2026_admin WHERE next = 1 ORDER BY id ASC LIMIT 1 FOR UPDATE")
+                    next_id = cursor.fetchone()
+                    if next_id is None:
+                        next_id = (0,)
+                    cursor.execute("SELECT id FROM christmasawake2026_admin WHERE id > %s ORDER BY id ASC LIMIT 1 FOR UPDATE", (next_id[0],))
+                    following_row = cursor.fetchone()
+                    cursor.execute("SELECT gameactive FROM christmasawake2026_admin WHERE active = 1")
+                    activegameactive = cursor.fetchone()
+                    cursor.execute("SELECT gameactive FROM christmasawake2026_admin WHERE next = 1")
+                    nextgameactive = cursor.fetchone()
+                    cursor.execute("UPDATE christmasawake2026_admin set next=NULL");
+                    if following_row:
+                        cursor.execute("UPDATE christmasawake2026_admin SET next = 1 WHERE id = %s", (following_row[0],))
+                    else:
+                        cursor.execute("INSERT INTO christmasawake2026_admin (next,gameactive) VALUES (1,%s)", (nextgameactive[0],))
+                    if activegameactive[0] == 1 and nextgameactive[0] == 0:
+                        # The game is ending, award points to the traitors
+                        cursor.execute("UPDATE christmasawake2026 SET score = score + 250 where role='traitor' and deadcount=0")
                     conn.commit()
-                cursor.execute("UPDATE christmasawake2026 SET murdervotes = 1 WHERE role = 'traitor' AND (deadcount=0 OR (deadcount=1 AND status='wounded')) AND EXISTS (SELECT 1 FROM christmasawake2026_admin WHERE active = 1 AND murdersallowed = True)")
-                conn.commit()
-                cursor.execute("UPDATE christmasawake2026 SET banishvotes = 1 WHERE (deadcount=0 OR (deadcount=1 AND status='wounded')) AND EXISTS (SELECT 1 FROM christmasawake2026_admin WHERE active = 1 AND banishallowed = True)")
-                conn.commit()
-                cursor.execute("UPDATE christmasawake2026 SET votedtobanish = nextvotedtobanish, nextvotedtobanish = ''")
-                conn.commit()
-                cursor.execute("UPDATE christmasawake2026 SET score = score + pendingpoints")
-                conn.commit()
-                cursor.execute("UPDATE christmasawake2026 SET pendingpoints = 0")
-                conn.commit()
-                # Next many rows roll on the admin table
-                cursor.execute("UPDATE christmasawake2026_admin set active=NULL");
-                cursor.execute("UPDATE christmasawake2026_admin set active=1 WHERE next=1");
-                cursor.execute("SELECT id FROM christmasawake2026_admin WHERE next = 1 ORDER BY id ASC LIMIT 1 FOR UPDATE")
-                next_id = cursor.fetchone()
-                if next_id is None:
-                    next_id = (0,)
-                cursor.execute("SELECT id FROM christmasawake2026_admin WHERE id > %s ORDER BY id ASC LIMIT 1 FOR UPDATE", (next_id[0],))
-                following_row = cursor.fetchone()
-                cursor.execute("SELECT gameactive FROM christmasawake2026_admin WHERE active = 1")
-                activegameactive = cursor.fetchone()
-                cursor.execute("SELECT gameactive FROM christmasawake2026_admin WHERE next = 1")
-                nextgameactive = cursor.fetchone()
-                cursor.execute("UPDATE christmasawake2026_admin set next=NULL");
-                if following_row:
-                    cursor.execute("UPDATE christmasawake2026_admin SET next = 1 WHERE id = %s", (following_row[0],))
-                else:
-                    cursor.execute("INSERT INTO christmasawake2026_admin (next,gameactive) VALUES (1,%s)", (nextgameactive[0],))
-                conn.commit()
-                if activegameactive[0] == 1 and nextgameactive[0] == 0:
-                    # The game is ending, award points to the traitors
-                    cursor.execute("UPDATE christmasawake2026 SET score = score + 250 where role='traitor' and deadcount=0")
-                    conn.commit()
-                self.write("{}")
+                    _last_rollover = time.monotonic()
+                except Exception:
+                    conn.rollback()
+                    raise
+                finally:
+                    conn.close()
             case _:
                 self.set_status(400)
                 self.write("Action unknown")
+                return
+        self.write("{}")
 
 class ScoringHandler(ScorerHandler):
     @tornado.web.authenticated
