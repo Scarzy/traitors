@@ -103,8 +103,9 @@ def get_count_thresholds():
     res = cursor.fetchall()
     traitorentries = len(res)
     
-    murderthreshold = min(traitorentries,2)
-    recruitthreshold = min(traitorentries,2)
+    # Never below 1: with no traitors a threshold of 0 would be met by every player.
+    murderthreshold = max(1, min(traitorentries,2))
+    recruitthreshold = max(1, min(traitorentries,2))
     banishthreshold = math.ceil(1/5 * totalentries)
 
     return {"murderthreshold": murderthreshold, "recruitthreshold": recruitthreshold, "banishthreshold": banishthreshold}
