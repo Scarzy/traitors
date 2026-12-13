@@ -473,39 +473,32 @@ class UserPerksHandler(ScorerHandler):
 class MessagesHandler(BaseHandler):
     @tornado.web.authenticated
     def get(self):
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
+        message = ""
+        heading = ""
+        names = []
         if self.roles_hidden:
-            ret = "No message right now"
+            message = "No message right now"
         else:
+            user,password = load_mysql_creds()
+            conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
+            cursor = conn.cursor()
             if self.is_traitor:
-                ret = ""
                 cursor.execute("SELECT traitorsmessage FROM christmasawake2026_admin WHERE active=1")
                 res = cursor.fetchone()
-                ret = ret + res[0]
-                if ret != "":
-                    ret = ret + "<br>"
+                message = res[0] if res else ""
                 cursor.execute("SELECT name FROM christmasawake2026 WHERE role='traitor'")
-                res = cursor.fetchall()
-                random.shuffle(res)
-                ret = ret + "Your fellow traitors are:<br>"
-                for traitor in res:
-                    ret = ret + traitor[0] + "<br>"
+                names = [row[0] for row in cursor.fetchall()]
+                random.shuffle(names)
+                heading = "Your fellow traitors are:"
             else:
-                ret = ""
                 cursor.execute("SELECT faithfulmessage FROM christmasawake2026_admin WHERE active=1")
                 res = cursor.fetchone()
-                ret = ret + res[0]
-                if ret != "":
-                    ret = ret + "<br>"
+                message = res[0] if res else ""
                 cursor.execute("SELECT name FROM christmasawake2026")
-                res = random.sample(cursor.fetchall(), k=random.randrange(1,5))
-                random.shuffle(res)
-                ret = ret + "Some other people playing the game are:<br>"
-                for person in res:
-                    ret = ret + person[0] + "<br>"
-        self.write({'resp': ret})
+                everyone = [row[0] for row in cursor.fetchall()]
+                names = random.sample(everyone, k=min(len(everyone), random.randrange(1,5)))
+                heading = "Some other people playing the game are:"
+        self.write({"message": message, "heading": heading, "names": names})
 
 class ActionHandler(AdminHandler):
     @tornado.web.authenticated
