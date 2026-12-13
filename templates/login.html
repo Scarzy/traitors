@@ -18,6 +18,9 @@
 				{% if name_in_use %}
 				<p class="traitors-font">Name in use</p>
 				{% end %}
+				{% if error %}
+				<p class="traitors-font">{{ error }}</p>
+				{% end %}
 				<div class="form-floating">
 					<input type="authenticator" class="form-control" id="floatingPassword" placeholder="Password" style="display:none">
 				</div>

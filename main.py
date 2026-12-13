@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import os
+import re
 import uuid
 import math
 import json
@@ -29,6 +30,15 @@ def load_mysql_creds():
         except:
             print("Whoops...")
     return user,password
+
+def cookies_secure():
+    # Optional key in creds.yaml: "securecookies: true" once the site is served over HTTPS.
+    return bool(_load_creds().get("securecookies", False))
+
+# Player names are always rendered as text by the front end, but are also restricted here
+# as defence in depth.
+MAX_NAME_LENGTH = 40
+FORBIDDEN_NAME_CHARS = re.compile(r'[<>&"\x00-\x1f\x7f]')
 
 def make_app():
     cookiesecret = load_cookie_creds()
@@ -212,15 +222,20 @@ class LoginHandler(BaseHandler):
     def get(self, creds=None):
         if self.is_logged_in:
             self.redirect("/user")
-        self.render("login.html", name_in_use=False)
-    
+            return
+        self.render("login.html", name_in_use=False, error="")
+
     def post(self):
         uuid_str = str(uuid.uuid4())
-        name = self.get_argument("name")
-        if name == None or name == "":
-            self.render("login.html",name_in_use=True)
+        name = self.get_argument("name", default="")
+        if name == "":
+            self.render("login.html", name_in_use=False, error="Please enter a name")
             return
-        role = random.choices(["faithful","traitor"], weights=[86,14])[0] 
+        if len(name) > MAX_NAME_LENGTH or FORBIDDEN_NAME_CHARS.search(name):
+            self.render("login.html", name_in_use=False,
+                        error="Names can be up to %d characters and cannot contain < > & or \"" % MAX_NAME_LENGTH)
+            return
+        role = random.choices(["faithful","traitor"], weights=[86,14])[0]
         if self.get_argument("not-traitor", default=None) == "not-traitor":
             role = "faithful"
         user,password = load_mysql_creds()
@@ -229,12 +244,13 @@ class LoginHandler(BaseHandler):
         cursor.execute("SELECT * FROM christmasawake2026 WHERE name=%s",(name,))
         res = cursor.fetchall()
         if len(res) > 0:
-            self.render("login.html",name_in_use=True)
+            self.render("login.html", name_in_use=True, error="")
             return
         cursor.execute("INSERT INTO christmasawake2026 (name,uid,role) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE name = VALUES(name)",(name,uuid_str, role))
         conn.commit()
-        self.set_signed_cookie("user",self.get_argument("name"))
-        self.set_signed_cookie("uuid",uuid_str)
+        cookie_opts = {"httponly": True, "samesite": "Lax", "secure": cookies_secure()}
+        self.set_signed_cookie("user", name, **cookie_opts)
+        self.set_signed_cookie("uuid", uuid_str, **cookie_opts)
         self.redirect("/user")
 
 class ScorerHandler(BaseHandler):
