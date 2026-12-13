@@ -378,7 +378,9 @@ class ScorerHandler(BaseHandler):
         return self.is_scorer
 
 class ScoresHandler(ScorerHandler):
-    def get(self):
+    def get(self, slug=None):
+        if slug is not None:
+            raise tornado.web.HTTPError(405)
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
@@ -473,7 +475,9 @@ class ActivitiesHandler(BaseHandler):
 
 class UsersHandler(AdminHandler):
     @tornado.web.authenticated
-    def get(self):
+    def get(self, slug=None):
+        if slug is not None:
+            raise tornado.web.HTTPError(405)
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
@@ -504,7 +508,9 @@ class UsersHandler(AdminHandler):
 
 class UserPerksHandler(ScorerHandler):
     @tornado.web.authenticated
-    def get(self):
+    def get(self, slug=None):
+        if slug is not None:
+            raise tornado.web.HTTPError(405)
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
