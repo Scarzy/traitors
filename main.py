@@ -20,7 +20,7 @@ def _load_creds():
     """Read creds.yaml once (next to main.py). Fails loudly if it is missing or incomplete."""
     global _creds_cache
     if _creds_cache is None:
-        with open(os.path.join(BASE_DIR, "creds.yaml")) as stream:
+        with open(os.path.join(BASE_DIR, "creds.yaml"), 'r') as stream:
             data = yaml.safe_load(stream)
         for key in ("cookiesecret", "user", "password"):
             if key not in data:
