@@ -14,7 +14,6 @@ import asyncio
 import tornado
 import datetime
 import mysql.connector as mysql
-from cryptography.fernet import Fernet
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
