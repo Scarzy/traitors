@@ -425,7 +425,10 @@ class ScheduleHandler(BaseHandler):
         activities_res[None] = ""
         res = []
         for slot in schedule_res:
-            res.append(slot + (activities_res[slot[3]],))
+            if slot[3] in activities_res:
+                res.append(slot + (activities_res[slot[3]],))
+            else:
+                res.append(slot + (None,))
         keys = ["id", "start", "end", "activityid", "activityname"]
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data, default=datetime_serializer))
