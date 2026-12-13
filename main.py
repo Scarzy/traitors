@@ -12,6 +12,8 @@ import tornado
 import datetime
 import mysql.connector as mysql
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 def load_cookie_creds():
     with open("creds.yaml") as stream:
         try:
@@ -45,10 +47,10 @@ def make_app():
     settings = {
             "login_url": "/",
             "cookie_secret": cookiesecret,
-            "template_path": os.path.join(os.path.dirname(__file__),"templates"),
+            "template_path": os.path.join(BASE_DIR,"templates"),
             }
     return tornado.web.Application([
-        (r"/(favicon\.ico)",tornado.web.StaticFileHandler,{"path": os.path.join(os.path.dirname(__file__),"static","images"), "default_filename": "favicon.ico"}),
+        (r"/(favicon\.ico)",tornado.web.StaticFileHandler,{"path": os.path.join(BASE_DIR,"static","images"), "default_filename": "favicon.ico"}),
         (r"/", ScoreboardHandler),
         (r"/login", LoginHandler),
         (r"/scoreboard", ScoreboardHandler),
@@ -82,7 +84,7 @@ def make_app():
         (r"/perkslist", PerksHandler),
         (r"/userperks", UserPerksHandler),
         (r"/userperks/([0-9]+)", UserPerksHandler),
-        (r'/(.*\..*)', tornado.web.StaticFileHandler, {'path': "static"}),
+        (r'/(.*\..*)', tornado.web.StaticFileHandler, {'path': os.path.join(BASE_DIR, "static")}),
         ],
         **settings)
 
