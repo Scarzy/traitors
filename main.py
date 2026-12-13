@@ -8,12 +8,15 @@ import math
 import json
 import yaml
 import unicodedata
+import hashlib
+import contextlib
 import random
 import urllib
 import asyncio
 import tornado
 import datetime
 from mysql.connector import pooling
+from tornado.log import app_log
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -58,6 +61,34 @@ def clean_name(raw):
     if any(unicodedata.category(ch) in ("Cc", "Cf", "Co", "Cs", "Cn", "Zl", "Zp") for ch in name):
         return None
     return name
+
+# How long an admin-generated recovery link stays valid.
+RECOVERY_LINK_MINUTES = 5
+
+def uid_fingerprint(uid):
+    """Short fingerprint of a player's current login secret. A recovery token carries it, so the token stops
+    working as soon as it has been used (using it replaces the uid)."""
+    return hashlib.sha256(uid.encode("utf-8")).hexdigest()[:16]
+
+def make_recovery_token(player_id, uid):
+    expiry = int(time.time()) + RECOVERY_LINK_MINUTES * 60
+    value = "%d|%d|%s" % (player_id, expiry, uid_fingerprint(uid))
+    return tornado.web.create_signed_value(_load_creds()["loginsecret"], "recover", value).decode("utf-8")
+
+def read_recovery_token(token):
+    """(player_id, fingerprint) if the token is genuine and has not expired, otherwise None."""
+    if not token:
+        return None
+    value = tornado.web.decode_signed_value(_load_creds()["loginsecret"], "recover", token, max_age_days=1)
+    if value is None:
+        return None
+    try:
+        player_id, expiry, fingerprint = value.decode("utf-8").split("|")
+        if int(expiry) < time.time():
+            return None
+        return int(player_id), fingerprint
+    except ValueError:
+        return None
 
 # The scoring UI offers -100..100; the server enforces the same range.
 MAX_SCORE_ADJUSTMENT = 100
@@ -113,6 +144,9 @@ def make_app():
         (r"/login", LoginHandler),
         (r"/loginlink", LoginLinkPageHandler),
         (r"/loginstring", LoginStringHandler),
+        (r"/recover", RecoverHandler),
+        (r"/recoverylink/([0-9]+)", RecoveryLinkPageHandler),
+        (r"/recoverystring/([0-9]+)", RecoveryStringHandler),
         (r"/scoreboard", ScoreboardHandler),
         (r"/schedule", SchedulePageHandler),
         (r"/timeline", ScheduleHandler),
@@ -225,6 +259,8 @@ class PageHandler(tornado.web.RequestHandler):
 
     @property
     def is_logged_in(self):
+        # Verified against the database in prepare(): a cookie for a deleted player, or for a player whose
+        # login was replaced by a recovery link, no longer counts as logged in.
         return self._player_row is not None
 
     def set_player_cookies(self, name, uid):
@@ -353,6 +389,76 @@ class LoginStringHandler(AdminHandler):
             value=str((datetime.datetime.now() + datetime.timedelta(0,120)).timestamp()),
         ).decode("utf-8")})
         self.write(ret)
+
+class RecoveryStringHandler(AdminHandler):
+    """Admin only: a one-time link that signs a player back in (lost cookie, new phone, ...)."""
+    @tornado.web.authenticated
+    def get(self, player_id):
+        with db() as (conn, cursor):
+            cursor.execute("SELECT id,uid,admin FROM christmasawake2026 WHERE id=%s", (player_id,))
+            row = cursor.fetchone()
+        if row is None:
+            raise tornado.web.HTTPError(404)
+        if row[2]:
+            # A leaked link must never be able to take over an admin account.
+            self.set_status(403)
+            self.write("Admin accounts cannot be recovered with a link")
+            return
+        app_log.warning("AUDIT recovery link created for player id=%s", row[0])
+        self.write(self.request.protocol + "://" + self.request.host + "/recover?"
+                   + urllib.parse.urlencode({"t": make_recovery_token(row[0], row[1])}))
+
+class RecoveryLinkPageHandler(AdminHandler):
+    @tornado.web.authenticated
+    def get(self, player_id):
+        with db() as (conn, cursor):
+            cursor.execute("SELECT name,admin FROM christmasawake2026 WHERE id=%s", (player_id,))
+            row = cursor.fetchone()
+        if row is None:
+            raise tornado.web.HTTPError(404)
+        self.render("recoverylink.html", player_id=int(player_id), player_name=row[0],
+                    is_admin_account=bool(row[1]), minutes=RECOVERY_LINK_MINUTES)
+
+class RecoverHandler(BaseHandler):
+    """Where a recovery link lands. GET only shows who the link is for, so chat apps that pre-fetch links
+    cannot use it up; the button on that page (POST) is what redeems it."""
+    def prepare(self):
+        super().prepare()
+        self.set_header("Referrer-Policy", "no-referrer")   # keep the token out of Referer headers
+
+    def get(self):
+        token = self.get_argument("t", default="")
+        parsed = read_recovery_token(token)
+        player_name = ""
+        if parsed is not None:
+            with db() as (conn, cursor):
+                cursor.execute("SELECT name,uid,admin FROM christmasawake2026 WHERE id=%s", (parsed[0],))
+                row = cursor.fetchone()
+            if row is not None and not row[2] and uid_fingerprint(row[1]) == parsed[1]:
+                player_name = row[0]
+        self.render("recover.html", player_name=player_name, token=token if player_name else "")
+
+    def post(self):
+        parsed = read_recovery_token(self.get_argument("t", default=""))
+        if parsed is None:
+            self.render("recover.html", player_name="", token="")
+            return
+        player_id, fingerprint = parsed
+        new_uid = str(uuid.uuid4())
+        player_name = None
+        with db() as (conn, cursor):
+            cursor.execute("SELECT name,uid,admin FROM christmasawake2026 WHERE id=%s FOR UPDATE", (player_id,))
+            row = cursor.fetchone()
+            if row is not None and not row[2] and uid_fingerprint(row[1]) == fingerprint:
+                cursor.execute("UPDATE christmasawake2026 SET uid=%s WHERE id=%s AND uid=%s", (new_uid, player_id, row[1]))
+                if cursor.rowcount == 1:
+                    player_name = row[0]
+        if player_name is None:
+            self.render("recover.html", player_name="", token="")
+            return
+        app_log.warning("AUDIT recovery link used for player id=%s", player_id)
+        self.set_player_cookies(player_name, new_uid)
+        self.redirect("/user")
 
 class ScorerHandler(BaseHandler):
     def get_current_user(self):

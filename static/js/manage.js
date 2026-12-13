@@ -172,10 +172,18 @@ const insert_action_buttons = function (cell, index, user) {
 	clearshieldbutton.textContent = "Remove Shield";
 	clearshieldbutton.addEventListener("click", () => perform_action(user, "clearshield"));
 
+	const linkbutton = document.createElement("BUTTON");
+	linkbutton.type = "button";
+	linkbutton.classList.add("btn");
+	linkbutton.classList.add("btn-secondary");
+	linkbutton.textContent = "Login link";
+	linkbutton.addEventListener("click", () => window.open(`/recoverylink/${user["id"]}`, "_blank", "noopener"));
+
 	div.appendChild(murderbutton);
 	div.appendChild(recruitbutton);
 	div.appendChild(banishbutton);
 	div.appendChild(clearshieldbutton);
+	div.appendChild(linkbutton);
 	
 	cell.appendChild(div);
 };

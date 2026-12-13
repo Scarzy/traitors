@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block head %}
+{% end %}
+
+{% block body_attrs %}onload="update_logo();"{% end %}
+
+{% block content %}
+	<div class="row justify-content-center">
+		<div class="col-12 col-md-8 col-lg-5">
+			{% if player_name %}
+			<h1 class="h3 mb-3 fw-normal traitors-font">Welcome back</h1>
+			<p class="traitors-font text-light">Continue as <strong>{{ player_name }}</strong>?</p>
+			<p class="text-white-50">This signs you in as this player on this device. If you are signed in as them anywhere else, that device will be signed out.</p>
+			<form action="/recover" method="post">
+				<input type="hidden" name="t" value="{{ token }}">
+				<button class="w-100 btn btn-lg btn-primary" type="submit">Continue</button>
+			</form>
+			{% else %}
+			<h1 class="h3 mb-3 fw-normal traitors-font">Link no longer valid</h1>
+			<p class="traitors-font text-light">Recovery links expire after a few minutes and only work once. Ask an organiser for a new one.</p>
+			{% end %}
+		</div>
+	</div>
+{% end %}

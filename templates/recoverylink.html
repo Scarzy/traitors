@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block head %}
+		<script src="/js/recoverylink.js"></script>
+		<script src="/vendor/qr-code-styling.min.js"></script>
+{% end %}
+
+{% block body_attrs %}{% if not is_admin_account %}onload="get_recovery_qr_code({{ player_id }})"{% end %}{% end %}
+
+{% block content %}
+	{% if is_admin_account %}
+	<h1 class="h3 traitors-font">{{ player_name }}</h1>
+	<p class="traitors-font text-light">Admin accounts cannot be recovered with a link.</p>
+	{% else %}
+	<h1 class="h3 traitors-font">Recovery link for {{ player_name }}</h1>
+	<div id="recoveryqrcode"></div>
+	<p class="mt-4 mb-1 text-white-50">Valid for {{ minutes }} minutes and works once. Whoever opens it becomes this player, and any other device signed in as them is signed out.</p>
+	<p class="mb-3 text-white-50" id="recoverytext" style="word-break: break-all;"></p>
+	{% end %}
+{% end %}
