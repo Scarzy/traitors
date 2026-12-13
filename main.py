@@ -606,6 +606,13 @@ class MajorActionHandler(AdminHandler):
                     cursor.execute("UPDATE christmasawake2026 SET votedtobanish = nextvotedtobanish, nextvotedtobanish = ''")
                     cursor.execute("UPDATE christmasawake2026 SET score = score + pendingpoints")
                     cursor.execute("UPDATE christmasawake2026 SET pendingpoints = 0")
+                    cursor.execute("SELECT gameactive FROM christmasawake2026_admin WHERE active = 1")
+                    activegameactive = cursor.fetchone()
+                    cursor.execute("SELECT gameactive FROM christmasawake2026_admin WHERE next = 1")
+                    nextgameactive = cursor.fetchone()
+                    if activegameactive[0] == 1 and nextgameactive[0] == 0:
+                        # The game is ending, award points to the traitors
+                        cursor.execute("UPDATE christmasawake2026 SET score = score + 250 where role='traitor' and deadcount=0")
                     # Next many rows roll on the admin table
                     cursor.execute("UPDATE christmasawake2026_admin set active=NULL");
                     cursor.execute("UPDATE christmasawake2026_admin set active=1 WHERE next=1");
@@ -615,18 +622,11 @@ class MajorActionHandler(AdminHandler):
                         next_id = (0,)
                     cursor.execute("SELECT id FROM christmasawake2026_admin WHERE id > %s ORDER BY id ASC LIMIT 1 FOR UPDATE", (next_id[0],))
                     following_row = cursor.fetchone()
-                    cursor.execute("SELECT gameactive FROM christmasawake2026_admin WHERE active = 1")
-                    activegameactive = cursor.fetchone()
-                    cursor.execute("SELECT gameactive FROM christmasawake2026_admin WHERE next = 1")
-                    nextgameactive = cursor.fetchone()
                     cursor.execute("UPDATE christmasawake2026_admin set next=NULL");
                     if following_row:
                         cursor.execute("UPDATE christmasawake2026_admin SET next = 1 WHERE id = %s", (following_row[0],))
                     else:
                         cursor.execute("INSERT INTO christmasawake2026_admin (next,gameactive) VALUES (1,%s)", (nextgameactive[0],))
-                    if activegameactive[0] == 1 and nextgameactive[0] == 0:
-                        # The game is ending, award points to the traitors
-                        cursor.execute("UPDATE christmasawake2026 SET score = score + 250 where role='traitor' and deadcount=0")
                     conn.commit()
                     _last_rollover = time.monotonic()
                 except Exception:
