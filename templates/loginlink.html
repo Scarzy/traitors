@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block head %}
+		<script src="/js/loginlink.js"></script>
+		<script src="/vendor/qr-code-styling.min.js"></script>
+{% end %}
+
+{% block body_attrs %}onload="get_login_qr_code(); start_timers()"{% end %}
+
+{% block content %}
+	<div id="loginqrcode">
+	</div>
+{% end %}

@@ -7,11 +7,14 @@ import uuid
 import math
 import json
 import yaml
+import struct
 import random
+import urllib
 import asyncio
 import tornado
 import datetime
 import mysql.connector as mysql
+from cryptography.fernet import Fernet
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -23,7 +26,7 @@ def _load_creds():
     if _creds_cache is None:
         with open(os.path.join(BASE_DIR, "creds.yaml"), 'r') as stream:
             data = yaml.safe_load(stream)
-        for key in ("cookiesecret", "user", "password"):
+        for key in ("cookiesecret", "user", "password","loginsecret"):
             if key not in data:
                 raise KeyError("creds.yaml is missing required key: %s" % key)
         _creds_cache = data
@@ -67,6 +70,8 @@ def make_app():
         (r"/(favicon\.ico)",tornado.web.StaticFileHandler,{"path": os.path.join(BASE_DIR,"static","images"), "default_filename": "favicon.ico"}),
         (r"/", ScoreboardHandler),
         (r"/login", LoginHandler),
+        (r"/loginlink", LoginLinkPageHandler),
+        (r"/loginstring", LoginStringHandler),
         (r"/scoreboard", ScoreboardHandler),
         (r"/schedule", SchedulePageHandler),
         (r"/timeline", ScheduleHandler),
@@ -285,17 +290,26 @@ class LoginHandler(BaseHandler):
         if self.is_logged_in:
             self.redirect("/user")
             return
-        self.render("login.html", name_in_use=False, error="")
+        self.render("login.html", name_in_use=False, error="", valid_timestamp=self.get_argument("v"))
 
     def post(self):
         uuid_str = str(uuid.uuid4())
+        value = tornado.web.decode_signed_value(
+            secret=_load_creds()["loginsecret"], 
+            name="valid_until", 
+            value=self.get_argument("authenticator"),
+            max_age_days=1, #300 / 86400,  # accepts fractions, e.g. 300 / 86400 for 5 minutes
+        )
+        if datetime.datetime.fromtimestamp(float(value)) < datetime.datetime.now():
+            self.render("login.html", name_in_use=False, error="Link no longer valid", valid_timestamp="")
+            return
         name = self.get_argument("name", default="")
         if name == "":
-            self.render("login.html", name_in_use=False, error="Please enter a name")
+            self.render("login.html", name_in_use=False, error="Please enter a name", valid_timestamp="")
             return
         if len(name) > MAX_NAME_LENGTH or FORBIDDEN_NAME_CHARS.search(name):
             self.render("login.html", name_in_use=False,
-                        error="Names can be up to %d characters and cannot contain < > & or \"" % MAX_NAME_LENGTH)
+                        error="Names can be up to %d characters and cannot contain < > & or \"" % MAX_NAME_LENGTH, valid_timestamp="")
             return
         role = random.choices(["faithful","traitor"], weights=[86,14])[0]
         if self.get_argument("not-traitor", default=None) == "not-traitor":
@@ -306,7 +320,7 @@ class LoginHandler(BaseHandler):
         cursor.execute("SELECT * FROM christmasawake2026 WHERE name=%s",(name,))
         res = cursor.fetchall()
         if len(res) > 0:
-            self.render("login.html", name_in_use=True, error="")
+            self.render("login.html", name_in_use=True, error="", valid_timestamp="")
             return
         cursor.execute("INSERT INTO christmasawake2026 (name,uid,role) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE name = VALUES(name)",(name,uuid_str, role))
         conn.commit()
@@ -314,6 +328,22 @@ class LoginHandler(BaseHandler):
         self.set_signed_cookie("user", name, **cookie_opts)
         self.set_signed_cookie("uuid", uuid_str, **cookie_opts)
         self.redirect("/user")
+
+class LoginLinkPageHandler(AdminHandler):
+    @tornado.web.authenticated
+    def get(self, creds=None):
+        self.render("loginlink.html")
+
+class LoginStringHandler(AdminHandler):
+    @tornado.web.authenticated
+    def get(self, creds=None):
+        ret = self.request.protocol + "://" + self.request.host + "/login?"
+        ret = ret + urllib.parse.urlencode({"v": tornado.web.create_signed_value(
+            secret=_load_creds()["loginsecret"], 
+            name="valid_until", 
+            value=str((datetime.datetime.now() + datetime.timedelta(0,120)).timestamp()),
+        ).decode("utf-8")})
+        self.write(ret)
 
 class ScorerHandler(BaseHandler):
     def get_current_user(self):
@@ -930,7 +960,7 @@ class PerksHandler(BaseHandler):
 
 async def main():
     app = make_app()
-    app.listen(8888, address="127.0.0.1", xheaders=True, max_body_size=20*1024*1024)
+    app.listen(8888, address="0.0.0.0", xheaders=True, max_body_size=20*1024*1024)
     await asyncio.Event().wait()
 
 if __name__ == "__main__":
