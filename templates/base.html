@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <link href="/css/bootstrap.min.css" rel="stylesheet">
-    <script src="/js/bootstrap.bundle.min.js"></script>
+    <link href="/css/bootstrap.min.css?v=5.3.9" rel="stylesheet">
+    <script src="/js/bootstrap.bundle.min.js?v=5.3.9"></script>
     <script src="/js/common.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,6 +22,9 @@
 	  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25);
 	}
 	.table-gold-borders {
+          --bs-table-bg: transparent;
+          --bs-table-color: #212529;
+          --bs-table-striped-color: #212529;
 	  --bs-table-border-color: #f38b1c;
           border-color: #f38b1c;
 	}
@@ -93,7 +96,7 @@
 	      <img class="mb-4" src="/images/logo_transparent.png" alt="" width="200" id="logoimage">
       </picture>
       {% block content %}{% end %}
-      <p class="mt-5 mb-3 text-muted">This site requires cookies to function. No cookies are used other than those necessary for this site's operation &copy; 2026</p>
+      <p class="mt-5 mb-3 text-white-50">This site requires cookies to function. No cookies are used other than those necessary for this site's operation &copy; 2026</p>
     </main>
   </body>
 </html>
