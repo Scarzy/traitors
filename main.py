@@ -120,7 +120,8 @@ def get_count_thresholds():
     # Never below 1: with no traitors a threshold of 0 would be met by every player.
     murderthreshold = max(1, min(traitorentries,2))
     recruitthreshold = max(1, min(traitorentries,2))
-    banishthreshold = math.ceil(1/5 * totalentries)
+    # Never below 1: with fewer than 5 players a threshold of 0 would be met by every player.
+    banishthreshold = max(1, math.ceil(1/5 * totalentries))
 
     return {"murderthreshold": murderthreshold, "recruitthreshold": recruitthreshold, "banishthreshold": banishthreshold}
 
@@ -595,7 +596,7 @@ class MajorActionHandler(AdminHandler):
                                 cursor.execute("UPDATE christmasawake2026 SET recruitable = False WHERE id=%s",(user["id"],))
                             else:
                                 cursor.execute("UPDATE christmasawake2026 SET status = 'banishedfaithful' WHERE id=%s",(user["id"],))
-                        if user["recruitcount"] >= thresholds["recruitthreshold"]:
+                        if user["recruitcount"] > 0 and user["recruitcount"] >= thresholds["recruitthreshold"]:
                             cursor.execute("UPDATE christmasawake2026 SET role='traitor' WHERE id=%s",(user["id"],))
                         cursor.execute("UPDATE christmasawake2026 SET murdercount=0,banishcount=0,recruitcount=0 WHERE id=%s",(user["id"],))
                     # Unused votes from the previous day (and anything held by the dead) do not carry over.
@@ -918,7 +919,7 @@ class PerksHandler(BaseHandler):
                 case "Activity vote":
                     cursor.execute("UPDATE christmasawake2026_activities SET vote = vote + %s WHERE activityid=%s", (price, activity_id))
                 case _:
-                    cursor.execute("UPDATE christmasawake2026 SET purchasedperks = JSON_ARRAY_APPEND(purchasedperks, '$', %s) WHERE name=%s AND uid=%s",(perks_res[0][1], name, uid))
+                    cursor.execute("UPDATE christmasawake2026 SET purchasedperks = JSON_ARRAY_APPEND(purchasedperks, '$', %s) WHERE name=%s AND uid=%s",(perk_name, name, uid))
             conn.commit()
             self.write("{}")
         except Exception:
