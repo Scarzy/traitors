@@ -39,6 +39,7 @@ const get_login_qr_code = function () {
 		} else {
 			loginqr.update({ data: result.text });
 		}
+		document.getElementById("logintext").textContent = result.text;
 	})
 	.catch(err => { console.error("Could not load QR code:", err); alert("Could not load QR code."); });
 };
