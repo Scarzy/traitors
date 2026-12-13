@@ -137,6 +137,21 @@ def add_pending_points(cursor, player_id, score):
     cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + (%s * (1 - (0.25 * deadcount))) WHERE id=%s and deadcount>0",(score,player_id))
     cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints + %s WHERE id=%s and deadcount<=0",(score,player_id))
 
+# Only these two column names are ever formatted into SQL below.
+VOTE_COLUMNS = ("murdervotes", "banishvotes")
+VOTES_USED_MESSAGE = "You have used all your votes for today"
+
+def spend_vote(cursor, name, uid, votes_column):
+    """Atomically use up one vote. Returns True only if the player actually had one."""
+    assert votes_column in VOTE_COLUMNS
+    cursor.execute("UPDATE christmasawake2026 SET {0} = {0} - 1 WHERE name=%s AND uid=%s AND {0} > 0".format(votes_column),(name,uid))
+    return cursor.rowcount == 1
+
+def find_vote_target(cursor, target_id, extra_condition=""):
+    """The target must exist and be alive; extra_condition is always a literal from this file."""
+    cursor.execute("SELECT id,name FROM christmasawake2026 WHERE id=%s AND deadcount <= 0 " + extra_condition,(target_id,))
+    return cursor.fetchone()
+
 class PageHandler(tornado.web.RequestHandler):
     @property
     def roles_hidden(self):
@@ -210,6 +225,14 @@ class PageHandler(tornado.web.RequestHandler):
     @property
     def is_logged_in(self):
         return self.get_signed_cookie("uuid") and self.get_signed_cookie("user")
+
+    def player_creds(self):
+        """(name, uid) from the signed cookies, or (None, None) if not logged in."""
+        user_cookie = self.get_signed_cookie("user")
+        uuid_cookie = self.get_signed_cookie("uuid")
+        if not user_cookie or not uuid_cookie:
+            return None, None
+        return user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")
 
     def json_body(self):
         """Parsed JSON request body as a dict. Raises HTTPError(400) if it is not valid."""
@@ -682,28 +705,30 @@ class BanishPageHandler(BaseHandler):
 class BanishHandler(BaseHandler):
     @tornado.web.authenticated
     def patch(self,slug):
+        name, uid = self.player_creds()
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("SELECT banishvotes FROM christmasawake2026 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
-        res = cursor.fetchall()
-        ret = {'status': "You have used all your votes for today"}
-        if len(res) == 0:
-            res = [(0,),]
-        if res[0][0] > 0:
-            cursor.execute("UPDATE christmasawake2026 SET banishcount = banishcount + 1 WHERE id=%s",(slug,))
+        try:
+            target = find_vote_target(cursor, slug)
+            if target is None:
+                self.write({'status': "That player cannot be banished"})
+                return
+            if target[1] == name:
+                self.write({'status': "You cannot vote to banish yourself"})
+                return
+            if not spend_vote(cursor, name, uid, "banishvotes"):
+                self.write({'status': VOTES_USED_MESSAGE})
+                return
+            cursor.execute("UPDATE christmasawake2026 SET banishcount = banishcount + 1 WHERE id=%s",(target[0],))
+            cursor.execute("UPDATE christmasawake2026 SET nextvotedtobanish=%s WHERE name=%s AND uid=%s",(target[1],name,uid))
             conn.commit()
-            cursor.execute("SELECT name FROM christmasawake2026 WHERE id=%s",(slug,))
-            res = cursor.fetchall()
-            if len(res) == 0:
-                res = [("",),]
-            name = res[0][0]
-            cursor.execute("UPDATE christmasawake2026 SET nextvotedtobanish=%s WHERE name=%s AND uid=%s",(name,self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
-            conn.commit()
-            cursor.execute("UPDATE christmasawake2026 SET banishvotes = banishvotes - 1 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
-            conn.commit()
-            ret = {'status': "Vote received"}
-        self.write(ret)
+            self.write({'status': "Vote received"})
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
 class MurderPageHandler(TraitorHandler):
     @tornado.web.authenticated
@@ -713,40 +738,52 @@ class MurderPageHandler(TraitorHandler):
 class MurderHandler(TraitorHandler):
     @tornado.web.authenticated
     def patch(self,slug):
+        name, uid = self.player_creds()
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("SELECT murdervotes FROM christmasawake2026 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
-        res = cursor.fetchall()
-        ret = {'status': "You have used all your votes for today"}
-        if len(res) == 0:
-            res = [(0,),]
-        if res[0][0] > 0:
-            cursor.execute("UPDATE christmasawake2026 SET murdercount = murdercount + 1 WHERE id=%s",(slug,))
+        try:
+            # Same rule the Murder page uses to build its list: alive and not a traitor.
+            target = find_vote_target(cursor, slug, "AND role != 'traitor'")
+            if target is None:
+                self.write({'status': "That player cannot be murdered"})
+                return
+            if not spend_vote(cursor, name, uid, "murdervotes"):
+                self.write({'status': VOTES_USED_MESSAGE})
+                return
+            cursor.execute("UPDATE christmasawake2026 SET murdercount = murdercount + 1 WHERE id=%s",(target[0],))
             conn.commit()
-            cursor.execute("UPDATE christmasawake2026 SET murdervotes = murdervotes - 1 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
-            conn.commit()
-            ret = {'status': "Vote received"}
-        self.write(ret)
+            self.write({'status': "Vote received"})
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
 class RecruitHandler(TraitorHandler):
     @tornado.web.authenticated
     def patch(self,slug):
+        name, uid = self.player_creds()
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("SELECT murdervotes FROM christmasawake2026 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
-        res = cursor.fetchall()
-        ret = {'status': "You have used all your votes for today"}
-        if len(res) == 0:
-            res = [(0,),]
-        if res[0][0] > 0:
-            cursor.execute("UPDATE christmasawake2026 SET recruitcount = recruitcount + 1 WHERE id=%s",(slug,))
+        try:
+            # Recruiting shares the traitors' single daily vote with murdering.
+            target = find_vote_target(cursor, slug, "AND role != 'traitor' AND recruitable = 1")
+            if target is None:
+                self.write({'status': "That player cannot be recruited"})
+                return
+            if not spend_vote(cursor, name, uid, "murdervotes"):
+                self.write({'status': VOTES_USED_MESSAGE})
+                return
+            cursor.execute("UPDATE christmasawake2026 SET recruitcount = recruitcount + 1 WHERE id=%s",(target[0],))
             conn.commit()
-            cursor.execute("UPDATE christmasawake2026 SET murdervotes = murdervotes - 1 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
-            conn.commit()
-            ret = {'status': "Vote received"}
-        self.write(ret)
+            self.write({'status': "Vote received"})
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
 class RulesHandler(BaseHandler):
     def get(self):
