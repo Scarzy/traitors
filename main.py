@@ -503,28 +503,20 @@ class MessagesHandler(BaseHandler):
 class ActionHandler(AdminHandler):
     @tornado.web.authenticated
     def patch(self, slug):
-        action = tornado.escape.json_decode(self.request.body)["action"]
-        column = "count"
+        body = self.json_body()
+        action = body.get("action")
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
         match(action):
             case "murder":
                 cursor.execute("UPDATE christmasawake2026 SET murdercount = murdercount + 1 WHERE id=%s",(slug,))
-                conn.commit()
-                pass
             case "recruit":
                 cursor.execute("UPDATE christmasawake2026 SET recruitcount = recruitcount + 1 WHERE id=%s",(slug,))
-                conn.commit()
-                pass
             case "banish":
                 cursor.execute("UPDATE christmasawake2026 SET banishcount = banishcount + 1 WHERE id=%s",(slug,))
-                conn.commit()
-                pass
             case "clearshield":
                 cursor.execute("UPDATE christmasawake2026 SET shieldcount = 0 WHERE id=%s",(slug,))
-                conn.commit()
-                pass
             case "score":
                 score = self.int_field(body, "score")
                 if not -MAX_SCORE_ADJUSTMENT <= score <= MAX_SCORE_ADJUSTMENT:
@@ -532,12 +524,11 @@ class ActionHandler(AdminHandler):
                     self.write("Score must be between -%d and %d" % (MAX_SCORE_ADJUSTMENT, MAX_SCORE_ADJUSTMENT))
                     return
                 add_pending_points(cursor, slug, score)
-                self.write("{}")
-                return
             case _:
                 self.set_status(400)
                 self.write("Action unknown {}".format(action))
                 return
+        conn.commit()
         self.write("{}")
 
 class MajorActionHandler(AdminHandler):

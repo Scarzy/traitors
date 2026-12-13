@@ -32,9 +32,11 @@ const score_user = function (user, index) {
 		}
 		return res.json();
 	})
-	.then(data => console.log(`Updated ${user.name} score by ${score}`, data))
-	.then(alert(`Updated score for ${user.name}`))
-	.catch(err => console.error("Failed to update score:", err));
+	.then(data => {
+		console.log(`Updated ${user.name} score by ${score}`, data);
+		alert(`Updated score for ${user.name}`);
+	})
+	.catch(err => { console.error("Failed to update score:", err); alert("Failed to update score"); });
 };
 
 const perform_action = function (user, action) {
@@ -49,9 +51,11 @@ const perform_action = function (user, action) {
 		if (!res.ok) throw new Error(`Server error: ${res.status}`);
 		return res.json();
 	})
-	.then(data => console.log(`Updated ${user.name} to ${action}`, data))
-	.then(alert(`Performed action ${action} on ${user.name}`))
-	.catch(err => console.error("Failed to update role:", err));
+	.then(data => {
+		console.log(`Updated ${user.name} to ${action}`, data);
+		alert(`Performed action ${action} on ${user.name}`);
+	})
+	.catch(err => { console.error("Failed to perform action:", err); alert(`Action ${action} failed`); });
 };
 
 const perform_major_action = function (action) {
@@ -101,7 +105,7 @@ const insert_roles_buttons = function (cell, index, user) {
 
 	const faithfullabel = document.createElement("LABEL");
 	faithfullabel.classList.add("btn", "btn-outline-secondary");
-	faithfullabel.innerHTML = "Faithful";
+	faithfullabel.textContent = "Faithful";
 	faithfullabel.setAttribute("for", faithfulId);
 
 	const traitorbutton = document.createElement("INPUT");
@@ -115,7 +119,7 @@ const insert_roles_buttons = function (cell, index, user) {
 
 	const traitorlabel = document.createElement("LABEL");
 	traitorlabel.classList.add("btn", "btn-outline-secondary");
-	traitorlabel.innerHTML = "Traitor";
+	traitorlabel.textContent = "Traitor";
 	traitorlabel.setAttribute("for", traitorId);
 
 	div.appendChild(faithfulbutton);
@@ -141,7 +145,7 @@ const insert_action_buttons = function (cell, index, user) {
 	murderbutton.classList.add("btn");
 	murderbutton.classList.add("btn-danger");
 	murderbutton.id = murderId;
-	murderbutton.innerHTML = "Murder";
+	murderbutton.textContent = "Murder";
 	murderbutton.addEventListener("click", () => perform_action(user, "murder"));
 
 	const recruitbutton = document.createElement("BUTTON");
@@ -149,7 +153,7 @@ const insert_action_buttons = function (cell, index, user) {
 	recruitbutton.classList.add("btn");
 	recruitbutton.classList.add("btn-warning");
 	recruitbutton.id = recruitId;
-	recruitbutton.innerHTML = "Recruit";
+	recruitbutton.textContent = "Recruit";
 	recruitbutton.addEventListener("click", () => perform_action(user, "recruit"));
 
 	const banishbutton = document.createElement("BUTTON");
@@ -157,7 +161,7 @@ const insert_action_buttons = function (cell, index, user) {
 	banishbutton.classList.add("btn");
 	banishbutton.classList.add("btn-dark");
 	banishbutton.id = banishId;
-	banishbutton.innerHTML = "Banish";
+	banishbutton.textContent = "Banish";
 	banishbutton.addEventListener("click", () => perform_action(user, "banish"));
 
 	const clearshieldbutton = document.createElement("BUTTON");
@@ -165,7 +169,7 @@ const insert_action_buttons = function (cell, index, user) {
 	clearshieldbutton.classList.add("btn");
 	clearshieldbutton.classList.add("btn-info");
 	clearshieldbutton.id = clearshieldId;
-	clearshieldbutton.innerHTML = "Remove Shield";
+	clearshieldbutton.textContent = "Remove Shield";
 	clearshieldbutton.addEventListener("click", () => perform_action(user, "clearshield"));
 
 	div.appendChild(murderbutton);
@@ -189,7 +193,7 @@ const get_users = function () {
 						
 						var name = document.createElement("h4");
 						name.classList.add("traitors-font");
-						name.innerHTML = user["name"]
+						name.textContent = user["name"]
 						row.insertCell(0).replaceChildren(name)
 						
 						insert_roles_buttons(row.insertCell(1), i, user);
