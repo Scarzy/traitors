@@ -70,6 +70,36 @@ _last_rollover = None
 def rollover_cooldown():
     return float(_load_creds().get("rollovercooldown", DEFAULT_ROLLOVER_COOLDOWN_SECONDS))
 
+_pool = None
+
+def _get_pool():
+    global _pool
+    if _pool is None:
+        user, password = load_mysql_creds()
+        # The server is single threaded, so a request uses one connection at a time. The rollover briefly
+        # needs a second (get_count_thresholds), so leave some headroom.
+        _pool = pooling.MySQLConnectionPool(
+            pool_name="traitors", pool_size=5, pool_reset_session=True,
+            host="localhost", user=user, password=password, database="scouts",
+            connection_timeout=5)
+    return _pool
+
+@contextlib.contextmanager
+def db():
+    """Borrow a pooled connection: `with db() as (conn, cursor):`
+    Commits on success (which also ends read-only transactions, so the next borrower can never see a
+    stale snapshot), rolls back on error, and always hands the connection back to the pool."""
+    conn = _get_pool().get_connection()
+    try:
+        cursor = conn.cursor()
+        yield conn, cursor
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()   # for a pooled connection this returns it to the pool
+
 def make_app():
     cookiesecret = load_cookie_creds()
     settings = {
@@ -118,21 +148,12 @@ def make_app():
         ],
         **settings)
 
-def get_count_thresholds():
-    user,password = load_mysql_creds()
-    conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-    cursor = conn.cursor()
-    cursor.execute("SELECT id FROM christmasawake2026")
-    res = cursor.fetchall()
-    totalentries = len(res)
-    
-    user,password = load_mysql_creds()
-    conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-    cursor = conn.cursor()
-    cursor.execute("SELECT id FROM christmasawake2026 WHERE role='traitor'")
-    res = cursor.fetchall()
-    traitorentries = len(res)
-    
+def get_count_thresholds(cursor):
+    cursor.execute("SELECT COUNT(*) FROM christmasawake2026")
+    totalentries = cursor.fetchone()[0]
+    cursor.execute("SELECT COUNT(*) FROM christmasawake2026 WHERE role='traitor'")
+    traitorentries = cursor.fetchone()[0]
+
     # Never below 1: with no traitors a threshold of 0 would be met by every player.
     murderthreshold = max(1, min(traitorentries,2))
     recruitthreshold = max(1, min(traitorentries,2))
@@ -170,78 +191,46 @@ def find_vote_target(cursor, target_id, extra_condition=""):
     return cursor.fetchone()
 
 class PageHandler(tornado.web.RequestHandler):
+    def prepare(self):
+        """Look the player up once per request instead of once per is_admin / is_traitor / is_scorer check."""
+        self._player_row = None
+        self._roles_hidden = None
+        name, uid = self.player_creds()
+        if name:
+            with db() as (conn, cursor):
+                cursor.execute("SELECT role,admin,scorer FROM christmasawake2026 WHERE name=%s AND uid=%s", (name, uid))
+                self._player_row = cursor.fetchone()
+
     @property
     def roles_hidden(self):
         # Ok, so logically this is inverted, it's stored elsewhere as revealed but here I use it as hidden. It's fine...
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT rolesrevealed from christmasawake2026_admin WHERE active=1")
-        res = cursor.fetchone()
-        if res == None:
-            res = (0,)
-        if res[0] == 1:
-            return False
-        return True
+        if self._roles_hidden is None:
+            with db() as (conn, cursor):
+                cursor.execute("SELECT rolesrevealed from christmasawake2026_admin WHERE active=1")
+                res = cursor.fetchone()
+            self._roles_hidden = not (res is not None and res[0] == 1)
+        return self._roles_hidden
 
     @property
     def is_traitor(self):
-        user_cookie = self.get_signed_cookie("user")
-        uuid_cookie = self.get_signed_cookie("uuid")
-        if not user_cookie or not uuid_cookie:
-            return False
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT name,uid FROM christmasawake2026 WHERE role='traitor' AND name=%s AND uid=%s",(user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
-        if len(cursor.fetchall()) == 1:
-            return True
-        return False
+        return self._player_row is not None and self._player_row[0] == "traitor"
 
     @property
     def is_admin(self):
-        user_cookie = self.get_signed_cookie("user")
-        uuid_cookie = self.get_signed_cookie("uuid")
-        if not user_cookie or not uuid_cookie:
-            return False
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT name,uid FROM christmasawake2026 WHERE admin=TRUE AND name=%s AND uid=%s",(user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
-        if len(cursor.fetchall()) == 1:
-            return True
-        return False
+        return self._player_row is not None and bool(self._player_row[1])
 
     @property
     def is_scorer(self):
-        user_cookie = self.get_signed_cookie("user")
-        uuid_cookie = self.get_signed_cookie("uuid")
-        if not user_cookie or not uuid_cookie:
-            return False
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT name,uid FROM christmasawake2026 WHERE (scorer=TRUE or admin=TRUE) AND name=%s AND uid=%s",(user_cookie.decode("utf-8"), uuid_cookie.decode("utf-8")))
-        if len(cursor.fetchall()) == 1:
-            return True
-        return False
-
-    @property
-    def game_active(self):
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT gameactive FROM christmasawake2026_admin WHERE (activerow='CURRENT')")
-        res = cursor.fetchall()
-        if len(res) != 1:
-            return False
-        if res[0][0] == 1:
-            return True
-        return False
+        return self._player_row is not None and bool(self._player_row[1] or self._player_row[2])
 
     @property
     def is_logged_in(self):
-        return self.get_signed_cookie("uuid") and self.get_signed_cookie("user")
+        return self._player_row is not None
+
+    def set_player_cookies(self, name, uid):
+        cookie_opts = {"httponly": True, "samesite": "Lax", "secure": cookies_secure()}
+        self.set_signed_cookie("user", name, **cookie_opts)
+        self.set_signed_cookie("uuid", uid, **cookie_opts)
 
     def player_creds(self):
         """(name, uid) from the signed cookies, or (None, None) if not logged in."""
@@ -292,9 +281,6 @@ class TraitorHandler(PageHandler):
             return False
         return self.is_traitor
 
-class IndexHandler(BaseHandler):
-    def get(self):
-        self.render("index.html")
 
 class LoginHandler(BaseHandler):
     def link_is_valid(self, token):
@@ -315,6 +301,7 @@ class LoginHandler(BaseHandler):
             return False
 
     def get(self, creds=None):
+        self.set_header("Referrer-Policy", "no-referrer")   # keep the link token out of Referer headers
         if self.is_logged_in:
             self.redirect("/user")
             return
@@ -340,19 +327,15 @@ class LoginHandler(BaseHandler):
         role = random.choices(["faithful","traitor"], weights=[86,14])[0]
         if self.get_argument("not-traitor", default=None) == "not-traitor":
             role = "faithful"
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT * FROM christmasawake2026 WHERE name=%s",(name,))
-        res = cursor.fetchall()
-        if len(res) > 0:
+        with db() as (conn, cursor):
+            cursor.execute("SELECT 1 FROM christmasawake2026 WHERE name=%s",(name,))
+            name_taken = cursor.fetchone() is not None
+            if not name_taken:
+                cursor.execute("INSERT INTO christmasawake2026 (name,uid,role) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE name = VALUES(name)",(name,uuid_str, role))
+        if name_taken:
             self.render("login.html", name_in_use=True, error="", valid_timestamp=token)
             return
-        cursor.execute("INSERT INTO christmasawake2026 (name,uid,role) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE name = VALUES(name)",(name,uuid_str, role))
-        conn.commit()
-        cookie_opts = {"httponly": True, "samesite": "Lax", "secure": cookies_secure()}
-        self.set_signed_cookie("user", name, **cookie_opts)
-        self.set_signed_cookie("uuid", uuid_str, **cookie_opts)
+        self.set_player_cookies(name, uuid_str)
         self.redirect("/user")
 
 class LoginLinkPageHandler(AdminHandler):
@@ -381,11 +364,9 @@ class ScoresHandler(ScorerHandler):
     def get(self, slug=None):
         if slug is not None:
             raise tornado.web.HTTPError(405)
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT id,name,score,votedtobanish,shieldcount,status FROM christmasawake2026 ORDER BY score DESC")
-        res = cursor.fetchall()
+        with db() as (conn, cursor):
+            cursor.execute("SELECT id,name,score,votedtobanish,shieldcount,status FROM christmasawake2026 ORDER BY score DESC")
+            res = cursor.fetchall()
         keys = ["id", "name", "score", "banished", "shielded", "status"]
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data))
@@ -397,22 +378,16 @@ class ScoresHandler(ScorerHandler):
             self.set_status(400)
             self.write("Score must be between -%d and %d" % (MAX_SCORE_ADJUSTMENT, MAX_SCORE_ADJUSTMENT))
             return
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        add_pending_points(cursor, slug, score)
-        conn.commit()
+        with db() as (conn, cursor):
+            add_pending_points(cursor, slug, score)
         self.write("{}")
-        return
 
 class BanishableHandler(BaseHandler):
     @tornado.web.authenticated
     def get(self):
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT id,name FROM christmasawake2026 WHERE deadcount <= 0")
-        res = cursor.fetchall()
+        with db() as (conn, cursor):
+            cursor.execute("SELECT id,name FROM christmasawake2026 WHERE deadcount <= 0")
+            res = cursor.fetchall()
         keys = ["id", "name"]
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data))
@@ -420,11 +395,9 @@ class BanishableHandler(BaseHandler):
 class MurderableHandler(TraitorHandler):
     @tornado.web.authenticated
     def get(self):
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT id,name FROM christmasawake2026 WHERE deadcount <= 0 and role != 'traitor'")
-        res = cursor.fetchall()
+        with db() as (conn, cursor):
+            cursor.execute("SELECT id,name FROM christmasawake2026 WHERE deadcount <= 0 and role != 'traitor'")
+            res = cursor.fetchall()
         keys = ["id", "name"]
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data))
@@ -444,13 +417,11 @@ def datetime_serializer(obj):
 
 class ScheduleHandler(BaseHandler):
     def get(self):
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT id,start,end,activityid FROM christmasawake2026_schedule ORDER BY start ASC")
-        schedule_res = cursor.fetchall()
-        cursor.execute("SELECT activityid,name FROM christmasawake2026_activities")
-        activities_res = dict(cursor.fetchall())
+        with db() as (conn, cursor):
+            cursor.execute("SELECT id,start,end,activityid FROM christmasawake2026_schedule ORDER BY start ASC")
+            schedule_res = cursor.fetchall()
+            cursor.execute("SELECT activityid,name FROM christmasawake2026_activities")
+            activities_res = dict(cursor.fetchall())
         activities_res[None] = ""
         res = []
         for slot in schedule_res:
@@ -464,11 +435,9 @@ class ScheduleHandler(BaseHandler):
 
 class ActivitiesHandler(BaseHandler):
     def get(self):
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT activityid,name,slotid FROM christmasawake2026_activities")
-        res = cursor.fetchall()
+        with db() as (conn, cursor):
+            cursor.execute("SELECT activityid,name,slotid FROM christmasawake2026_activities")
+            res = cursor.fetchall()
         keys = ["activityid", "activityname", "slotid"]
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data))
@@ -478,11 +447,9 @@ class UsersHandler(AdminHandler):
     def get(self, slug=None):
         if slug is not None:
             raise tornado.web.HTTPError(405)
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT id,name,role FROM christmasawake2026")
-        res = cursor.fetchall()
+        with db() as (conn, cursor):
+            cursor.execute("SELECT id,name,role FROM christmasawake2026")
+            res = cursor.fetchall()
         keys = ["id", "name", "role"]
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data))
@@ -499,11 +466,8 @@ class UsersHandler(AdminHandler):
                 self.set_status(400)
                 self.write("Role unknown")
                 return
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("UPDATE christmasawake2026 SET role=%s WHERE id=%s",(role,slug))
-        conn.commit()
+        with db() as (conn, cursor):
+            cursor.execute("UPDATE christmasawake2026 SET role=%s WHERE id=%s",(role,slug))
         self.write("{}")
 
 class UserPerksHandler(ScorerHandler):
@@ -511,12 +475,11 @@ class UserPerksHandler(ScorerHandler):
     def get(self, slug=None):
         if slug is not None:
             raise tornado.web.HTTPError(405)
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT id,name,purchasedperks FROM christmasawake2026")
+        with db() as (conn, cursor):
+            cursor.execute("SELECT id,name,purchasedperks FROM christmasawake2026")
+            rows = cursor.fetchall()
         res = []
-        for row_id, row_name, raw_items in cursor.fetchall():
+        for row_id, row_name, raw_items in rows:
             parsed_list = json.loads(raw_items) if raw_items else []
             res.append((row_id,row_name,parsed_list))
         keys = ["id", "name", "perks"]
@@ -526,16 +489,11 @@ class UserPerksHandler(ScorerHandler):
     @tornado.web.authenticated
     def patch(self, slug):
         perk = str(tornado.escape.json_decode(self.request.body)["perk"])
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("UPDATE christmasawake2026 SET purchasedperks = JSON_REMOVE(purchasedperks,JSON_UNQUOTE(JSON_SEARCH(purchasedperks, 'one', %s))) WHERE JSON_SEARCH(purchasedperks, 'one', %s) IS NOT NULL AND id=%s", (perk, perk, slug))
-        conn.commit()
-        if perk == "GiveShield":
-            cursor.execute("UPDATE christmasawake2026 SET shieldcount = 3 WHERE id=%s", (slug,))
-            conn.commit()
+        with db() as (conn, cursor):
+            cursor.execute("UPDATE christmasawake2026 SET purchasedperks = JSON_REMOVE(purchasedperks,JSON_UNQUOTE(JSON_SEARCH(purchasedperks, 'one', %s))) WHERE JSON_SEARCH(purchasedperks, 'one', %s) IS NOT NULL AND id=%s", (perk, perk, slug))
+            if perk == "GiveShield":
+                cursor.execute("UPDATE christmasawake2026 SET shieldcount = 3 WHERE id=%s", (slug,))
         self.write("{}")
-        return
 
 class MessagesHandler(BaseHandler):
     @tornado.web.authenticated
@@ -546,56 +504,54 @@ class MessagesHandler(BaseHandler):
         if self.roles_hidden:
             message = "No message right now"
         else:
-            user,password = load_mysql_creds()
-            conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-            cursor = conn.cursor()
-            if self.is_traitor:
-                cursor.execute("SELECT traitorsmessage FROM christmasawake2026_admin WHERE active=1")
-                res = cursor.fetchone()
-                message = res[0] if res else ""
-                cursor.execute("SELECT name FROM christmasawake2026 WHERE role='traitor'")
-                names = [row[0] for row in cursor.fetchall()]
-                random.shuffle(names)
-                heading = "Your fellow traitors are:"
-            else:
-                cursor.execute("SELECT faithfulmessage FROM christmasawake2026_admin WHERE active=1")
-                res = cursor.fetchone()
-                message = res[0] if res else ""
-                cursor.execute("SELECT name FROM christmasawake2026")
-                everyone = [row[0] for row in cursor.fetchall()]
-                names = random.sample(everyone, k=min(len(everyone), random.randrange(1,5)))
-                heading = "Some other people playing the game are:"
+            with db() as (conn, cursor):
+                if self.is_traitor:
+                    cursor.execute("SELECT traitorsmessage FROM christmasawake2026_admin WHERE active=1")
+                    res = cursor.fetchone()
+                    message = res[0] if res else ""
+                    cursor.execute("SELECT name FROM christmasawake2026 WHERE role='traitor'")
+                    names = [row[0] for row in cursor.fetchall()]
+                    random.shuffle(names)
+                    heading = "Your fellow traitors are:"
+                else:
+                    cursor.execute("SELECT faithfulmessage FROM christmasawake2026_admin WHERE active=1")
+                    res = cursor.fetchone()
+                    message = res[0] if res else ""
+                    cursor.execute("SELECT name FROM christmasawake2026")
+                    everyone = [row[0] for row in cursor.fetchall()]
+                    names = random.sample(everyone, k=min(len(everyone), random.randrange(1,5)))
+                    heading = "Some other people playing the game are:"
         self.write({"message": message, "heading": heading, "names": names})
 
 class ActionHandler(AdminHandler):
+    # I don't really like the naming here, but I CBA to rename it at the moment... T-5 days...
+    # Admin-only: these are the manual overrides on the Manage page.
+    SIMPLE_ACTIONS = {
+        "murder": "UPDATE christmasawake2026 SET murdercount = murdercount + 1 WHERE id=%s",
+        "recruit": "UPDATE christmasawake2026 SET recruitcount = recruitcount + 1 WHERE id=%s",
+        "banish": "UPDATE christmasawake2026 SET banishcount = banishcount + 1 WHERE id=%s",
+        "clearshield": "UPDATE christmasawake2026 SET shieldcount = 0 WHERE id=%s",
+    }
+
     @tornado.web.authenticated
     def patch(self, slug):
         body = self.json_body()
         action = body.get("action")
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        match(action):
-            case "murder":
-                cursor.execute("UPDATE christmasawake2026 SET murdercount = murdercount + 1 WHERE id=%s",(slug,))
-            case "recruit":
-                cursor.execute("UPDATE christmasawake2026 SET recruitcount = recruitcount + 1 WHERE id=%s",(slug,))
-            case "banish":
-                cursor.execute("UPDATE christmasawake2026 SET banishcount = banishcount + 1 WHERE id=%s",(slug,))
-            case "clearshield":
-                cursor.execute("UPDATE christmasawake2026 SET shieldcount = 0 WHERE id=%s",(slug,))
-            case "score":
-                score = self.int_field(body, "score")
-                if not -MAX_SCORE_ADJUSTMENT <= score <= MAX_SCORE_ADJUSTMENT:
-                    self.set_status(400)
-                    self.write("Score must be between -%d and %d" % (MAX_SCORE_ADJUSTMENT, MAX_SCORE_ADJUSTMENT))
-                    return
-                add_pending_points(cursor, slug, score)
-            case _:
+        if action == "score":
+            score = self.int_field(body, "score")
+            if not -MAX_SCORE_ADJUSTMENT <= score <= MAX_SCORE_ADJUSTMENT:
                 self.set_status(400)
-                self.write("Action unknown {}".format(action))
+                self.write("Score must be between -%d and %d" % (MAX_SCORE_ADJUSTMENT, MAX_SCORE_ADJUSTMENT))
                 return
-        conn.commit()
+            with db() as (conn, cursor):
+                add_pending_points(cursor, slug, score)
+        elif action in self.SIMPLE_ACTIONS:
+            with db() as (conn, cursor):
+                cursor.execute(self.SIMPLE_ACTIONS[action], (slug,))
+        else:
+            self.set_status(400)
+            self.write("Action unknown")
+            return
         self.write("{}")
 
 class MajorActionHandler(AdminHandler):
@@ -618,12 +574,9 @@ class MajorActionHandler(AdminHandler):
             self.write("The day was only just rolled. Wait %d seconds before rolling it again." % cooldown)
             return
 
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
         match(action):
             case "dayturnover":
-                try:
+                with db() as (conn, cursor):
                     # Refuse to start if the day table is not in a state the rollover can handle.
                     cursor.execute("SELECT id FROM christmasawake2026_admin WHERE next = 1")
                     if cursor.fetchone() is None:
@@ -636,7 +589,7 @@ class MajorActionHandler(AdminHandler):
                     res = cursor.fetchall()
                     keys = ["id","role","name","score","murdercount","recruitcount","banishcount", "shieldcount"]
                     data = [dict(zip(keys, row)) for row in res]
-                    thresholds = get_count_thresholds()
+                    thresholds = get_count_thresholds(cursor)
                     banishedcount = 0
                     maxbanishable = 2
                     scores = get_scores()
@@ -693,13 +646,8 @@ class MajorActionHandler(AdminHandler):
                         cursor.execute("UPDATE christmasawake2026_admin SET next = 1 WHERE id = %s", (following_row[0],))
                     else:
                         cursor.execute("INSERT INTO christmasawake2026_admin (next,gameactive) VALUES (1,%s)", (nextgameactive[0],))
-                    conn.commit()
-                    _last_rollover = time.monotonic()
-                except Exception:
-                    conn.rollback()
-                    raise
-                finally:
-                    conn.close()
+                # Reaching here means db() committed the whole day; only now does the cooldown start.
+                _last_rollover = time.monotonic()
             case _:
                 self.set_status(400)
                 self.write("Action unknown")
@@ -724,11 +672,9 @@ class DayAdminPageHandler(AdminHandler):
 class DayAdminHandler(AdminHandler):
     @tornado.web.authenticated
     def get(self):
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT id,active,next,gameactive,rolesrevealed,murdersallowed,banishallowed,traitorsmessage,faithfulmessage FROM christmasawake2026_admin")
-        res = cursor.fetchall()
+        with db() as (conn, cursor):
+            cursor.execute("SELECT id,active,next,gameactive,rolesrevealed,murdersallowed,banishallowed,traitorsmessage,faithfulmessage FROM christmasawake2026_admin")
+            res = cursor.fetchall()
         keys = ["id","active","next","gameactive","rolesrevealed","murdersallowed","banishallowed","traitorsmessage","faithfulmessage"]
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data))
@@ -742,11 +688,8 @@ class DayAdminHandler(AdminHandler):
             self.set_status(400)
             self.write("Missing fields: " + ", ".join(missing))
             return
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("UPDATE christmasawake2026_admin SET active=%s,next=%s,gameactive=%s,rolesrevealed=%s,murdersallowed=%s,banishallowed=%s,faithfulmessage=%s,traitorsmessage=%s WHERE id=%s",(fields["active"] if fields["active"] else None, fields["next"] if fields["next"] else None, fields["gameactive"], fields["rolesrevealed"], fields["murdersallowed"], fields["banishallowed"], fields["faithfulmessage"], fields["traitorsmessage"], fields["id"]))
-        conn.commit()
+        with db() as (conn, cursor):
+            cursor.execute("UPDATE christmasawake2026_admin SET active=%s,next=%s,gameactive=%s,rolesrevealed=%s,murdersallowed=%s,banishallowed=%s,faithfulmessage=%s,traitorsmessage=%s WHERE id=%s",(fields["active"] if fields["active"] else None, fields["next"] if fields["next"] else None, fields["gameactive"], fields["rolesrevealed"], fields["murdersallowed"], fields["banishallowed"], fields["faithfulmessage"], fields["traitorsmessage"], fields["id"]))
         self.write("{}")
 
 class UserPageHandler(BaseHandler):
@@ -763,10 +706,7 @@ class BanishHandler(BaseHandler):
     @tornado.web.authenticated
     def patch(self,slug):
         name, uid = self.player_creds()
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        try:
+        with db() as (conn, cursor):
             target = find_vote_target(cursor, slug)
             if target is None:
                 self.write({'status': "That player cannot be banished"})
@@ -779,13 +719,7 @@ class BanishHandler(BaseHandler):
                 return
             cursor.execute("UPDATE christmasawake2026 SET banishcount = banishcount + 1 WHERE id=%s",(target[0],))
             cursor.execute("UPDATE christmasawake2026 SET nextvotedtobanish=%s WHERE name=%s AND uid=%s",(target[1],name,uid))
-            conn.commit()
-            self.write({'status': "Vote received"})
-        except Exception:
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
+        self.write({'status': "Vote received"})
 
 class MurderPageHandler(TraitorHandler):
     @tornado.web.authenticated
@@ -796,10 +730,7 @@ class MurderHandler(TraitorHandler):
     @tornado.web.authenticated
     def patch(self,slug):
         name, uid = self.player_creds()
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        try:
+        with db() as (conn, cursor):
             # Same rule the Murder page uses to build its list: alive and not a traitor.
             target = find_vote_target(cursor, slug, "AND role != 'traitor'")
             if target is None:
@@ -809,22 +740,13 @@ class MurderHandler(TraitorHandler):
                 self.write({'status': VOTES_USED_MESSAGE})
                 return
             cursor.execute("UPDATE christmasawake2026 SET murdercount = murdercount + 1 WHERE id=%s",(target[0],))
-            conn.commit()
-            self.write({'status': "Vote received"})
-        except Exception:
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
+        self.write({'status': "Vote received"})
 
 class RecruitHandler(TraitorHandler):
     @tornado.web.authenticated
     def patch(self,slug):
         name, uid = self.player_creds()
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        try:
+        with db() as (conn, cursor):
             # Recruiting shares the traitors' single daily vote with murdering.
             target = find_vote_target(cursor, slug, "AND role != 'traitor' AND recruitable = 1")
             if target is None:
@@ -834,13 +756,7 @@ class RecruitHandler(TraitorHandler):
                 self.write({'status': VOTES_USED_MESSAGE})
                 return
             cursor.execute("UPDATE christmasawake2026 SET recruitcount = recruitcount + 1 WHERE id=%s",(target[0],))
-            conn.commit()
-            self.write({'status': "Vote received"})
-        except Exception:
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
+        self.write({'status': "Vote received"})
 
 class RulesHandler(BaseHandler):
     def get(self):
@@ -912,11 +828,10 @@ class RulesHandler(BaseHandler):
 class WhoAmIHandler(BaseHandler):
     @tornado.web.authenticated
     def get(self):
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT name,score,role,status,shieldcount FROM christmasawake2026 WHERE name=%s AND uid=%s",(self.get_signed_cookie("user").decode("utf-8"),self.get_signed_cookie("uuid").decode("utf-8")))
-        res = cursor.fetchall()
+        name, uid = self.player_creds()
+        with db() as (conn, cursor):
+            cursor.execute("SELECT name,score,role,status,shieldcount FROM christmasawake2026 WHERE name=%s AND uid=%s",(name,uid))
+            res = cursor.fetchall()
         keys = ["name", "score", "role", "status", "shieldcount"]
         data = [dict(zip(keys, row)) for row in res]
         if self.roles_hidden:
@@ -932,11 +847,9 @@ class PerksPageHandler(BaseHandler):
 class PerksHandler(BaseHandler):
     @tornado.web.authenticated
     def get(self):
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        cursor.execute("SELECT id,name,cost FROM christmasawake2026_perks ORDER BY cost ASC")
-        res = cursor.fetchall()
+        with db() as (conn, cursor):
+            cursor.execute("SELECT id,name,cost FROM christmasawake2026_perks ORDER BY cost ASC")
+            res = cursor.fetchall()
         keys = ["id", "name", "cost"]
         data = [dict(zip(keys, row)) for row in res]
         self.write(json.dumps(data))
@@ -946,10 +859,7 @@ class PerksHandler(BaseHandler):
         name, uid = self.player_creds()
         body = self.json_body()
         perkid = self.int_field(body, "perk")
-        user,password = load_mysql_creds()
-        conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
-        cursor = conn.cursor()
-        try:
+        with db() as (conn, cursor):
             cursor.execute("SELECT cost,name FROM christmasawake2026_perks WHERE id=%s",(perkid,))
             perk = cursor.fetchone()
             if perk is None:
@@ -980,7 +890,6 @@ class PerksHandler(BaseHandler):
                 # Check the balance and take the points in one statement.
                 cursor.execute("UPDATE christmasawake2026 SET pendingpoints = pendingpoints - %s WHERE name=%s AND uid=%s AND (score + LEAST(pendingpoints, 0)) >= %s",(price,name,uid,price))
                 if cursor.rowcount != 1:
-                    conn.rollback()
                     self.set_status(400)
                     self.write("You must be able to pay the right price")
                     return
@@ -992,13 +901,7 @@ class PerksHandler(BaseHandler):
                     cursor.execute("UPDATE christmasawake2026_activities SET vote = vote + %s WHERE activityid=%s", (price, activity_id))
                 case _:
                     cursor.execute("UPDATE christmasawake2026 SET purchasedperks = JSON_ARRAY_APPEND(purchasedperks, '$', %s) WHERE name=%s AND uid=%s",(perk_name, name, uid))
-            conn.commit()
-            self.write("{}")
-        except Exception:
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
+        self.write("{}")
 
 async def main():
     app = make_app()
