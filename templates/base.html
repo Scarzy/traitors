@@ -44,13 +44,13 @@
                 <a class="nav-link {% if request.path == '/user' %}active{% end %}" href="/user">Home</a>
               </li>
               <li class="nav-item">
-                <a class="nav-link {% if request.path == '/banish' %}active{% end %}" id="banishoption" href="/banishpage">Banish</a>
+                <a class="nav-link {% if request.path == '/banishpage' %}active{% end %}" id="banishoption" href="/banishpage">Banish</a>
               </li>
               <li class="nav-item">
 		  {% if is_traitor %}
-		      <a class="nav-link {% if request.path == '/murder' %}active{% end %}" id="murderoption" href="/murderpage" tabindex="-1">Murder</a>
+		      <a class="nav-link {% if request.path == '/murderpage' %}active{% end %}" id="murderoption" href="/murderpage" tabindex="-1">Murder</a>
 		  {% else %}
-		      <a class="nav-link disabled {% if request.path == '/murder' %}active{% end %}" id="murderoption" href="/murderpage" tabindex="-1" aria-disabled="true">Murder</a>
+		      <a class="nav-link disabled {% if request.path == '/murderpage' %}active{% end %}" id="murderoption" href="/banishpage" tabindex="-1" aria-disabled="true">Murder</a>
 		  {% end %}
               </li>
               <li class="nav-item">

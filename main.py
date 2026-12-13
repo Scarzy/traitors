@@ -90,7 +90,7 @@ def make_app():
         (r"/users/([0-9]+)", UsersHandler),
         (r"/action/([0-9]+)", ActionHandler),
         (r"/majoraction", MajorActionHandler),
-        (r"/thresholds", ThresholdHandler),
+#        (r"/thresholds", ThresholdHandler),
 #        (r"/votingtime", VotingTimeHandler),
         (r"/banishpage", BanishPageHandler),
         (r"/banish/([0-9]+)", BanishHandler),
@@ -464,6 +464,7 @@ class UsersHandler(AdminHandler):
             case _:
                 self.set_status(400)
                 self.write("Role unknown")
+                return
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
@@ -803,11 +804,11 @@ class RulesHandler(BaseHandler):
     def get(self):
         self.render("rules.html")
 
-class ThresholdHandler(BaseHandler):
-    def get(self):
-        data = get_count_thresholds()
-        self.write(json.dumps(data))
-
+#class ThresholdHandler(BaseHandler):
+#    def get(self):
+#        data = get_count_thresholds()
+#        self.write(json.dumps(data))
+#
 #class VotingTimeHandler(BaseHandler):
 #    def is_voting_valid(self):
 #        user,password = load_mysql_creds()
