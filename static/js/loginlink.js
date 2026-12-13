@@ -45,6 +45,6 @@ const get_login_qr_code = function () {
 };
 
 var start_timers = function() {
-	setInterval(get_login_qr_code, 3000);
+	setInterval(get_login_qr_code, 30000);
 }
 
