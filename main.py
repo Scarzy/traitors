@@ -702,7 +702,7 @@ class DayAdminHandler(AdminHandler):
         user,password = load_mysql_creds()
         conn = mysql.connect(host="localhost", user=user, password=password, database="scouts")
         cursor = conn.cursor()
-        cursor.execute("UPDATE christmasawake2026_admin SET active=%s,next=%s,gameactive=%s,murdersallowed=%s,banishallowed=%s,faithfulmessage=%s,traitorsmessage=%s WHERE id=%s",(fields["active"] if fields["active"] else None, fields["next"] if fields["next"] else None, fields["gameactive"], fields["murdersallowed"], fields["banishallowed"], fields["faithfulmessage"], fields["traitorsmessage"], fields["id"]))
+        cursor.execute("UPDATE christmasawake2026_admin SET active=%s,next=%s,gameactive=%s,rolesrevealed=%s,murdersallowed=%s,banishallowed=%s,faithfulmessage=%s,traitorsmessage=%s WHERE id=%s",(fields["active"] if fields["active"] else None, fields["next"] if fields["next"] else None, fields["gameactive"], fields["rolesrevealed"], fields["murdersallowed"], fields["banishallowed"], fields["faithfulmessage"], fields["traitorsmessage"], fields["id"]))
         conn.commit()
         self.write("{}")
 

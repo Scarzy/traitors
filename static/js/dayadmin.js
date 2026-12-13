@@ -9,6 +9,7 @@ const update_day = function (day, index) {
 				       active: document.getElementById(`activefield${index}`).checked,
 				       next: document.getElementById(`nextfield${index}`).checked,
 				       gameactive: document.getElementById(`gameactivefield${index}`).checked,
+				       rolesrevealed: document.getElementById(`rolesrevealedfield${index}`).checked,
 				       murdersallowed: document.getElementById(`murdersfield${index}`).checked,
 				       banishallowed: document.getElementById(`banishfield${index}`).checked,
 				       faithfulmessage: document.getElementById(`faithfulfield${index}`).value,
