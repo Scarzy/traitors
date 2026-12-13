@@ -14,24 +14,26 @@ import mysql.connector as mysql
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-def load_cookie_creds():
-    with open("creds.yaml") as stream:
-        try:
+_creds_cache = None
+
+def _load_creds():
+    """Read creds.yaml once (next to main.py). Fails loudly if it is missing or incomplete."""
+    global _creds_cache
+    if _creds_cache is None:
+        with open(os.path.join(BASE_DIR, "creds.yaml")) as stream:
             data = yaml.safe_load(stream)
-            cookie = data["cookiesecret"]
-        except:
-            print("Whoops...")
-    return cookie
+        for key in ("cookiesecret", "user", "password"):
+            if key not in data:
+                raise KeyError("creds.yaml is missing required key: %s" % key)
+        _creds_cache = data
+    return _creds_cache
+
+def load_cookie_creds():
+    return _load_creds()["cookiesecret"]
 
 def load_mysql_creds():
-    with open("creds.yaml") as stream:
-        try:
-            data = yaml.safe_load(stream)
-            user = data["user"]
-            password = data["password"]
-        except:
-            print("Whoops...")
-    return user,password
+    creds = _load_creds()
+    return creds["user"], creds["password"]
 
 def cookies_secure():
     # Optional key in creds.yaml: "securecookies: true" once the site is served over HTTPS.
