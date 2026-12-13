@@ -87,7 +87,7 @@ const insert_score_buttons = function (cell, index, user) {
 
 	const scorelabel = document.createElement("LABEL");
 	scorelabel.classList.add("input-group-text");
-	scorelabel.innerHTML = "Score";
+	scorelabel.textContent = "Score";
 	scorelabel.setAttribute("for", scoreId);
 	
 	const scoreselect = document.createElement("SELECT");
@@ -107,7 +107,7 @@ const insert_score_buttons = function (cell, index, user) {
 	scorebutton.type = "button";
 	scorebutton.classList.add("btn");
 	scorebutton.classList.add("btn-dark");
-	scorebutton.innerHTML = "Submit score";
+	scorebutton.textContent = "Submit score";
 	scorebutton.addEventListener("click", () => score_user(user, index));
 
 	div.appendChild(scorelabel);
@@ -125,7 +125,7 @@ const insert_perks_buttons = function (cell, index, user) {
 
 	const scorelabel = document.createElement("LABEL");
 	scorelabel.classList.add("input-group-text");
-	scorelabel.innerHTML = "Perks";
+	scorelabel.textContent = "Perks";
 	scorelabel.setAttribute("for", perkId);
 	
 	const perkselect = document.createElement("SELECT");
@@ -142,7 +142,7 @@ const insert_perks_buttons = function (cell, index, user) {
 	perkbutton.type = "button";
 	perkbutton.classList.add("btn");
 	perkbutton.classList.add("btn-dark");
-	perkbutton.innerHTML = "Claim";
+	perkbutton.textContent = "Claim";
 	perkbutton.addEventListener("click", () => claim_perk(user, index));
 
 	div.appendChild(scorelabel);
@@ -164,7 +164,7 @@ const get_scores = function () {
 						row.classList.add("traitors-font");
 						
 						var name = document.createElement("h4");
-						name.innerHTML = user["name"];
+						name.textContent = user["name"];
 						name.classList.add("traitors-font");
 						row.insertCell(0).replaceChildren(name);
 						

@@ -10,7 +10,7 @@ var get_scores = function() {
 						case 0:
 							document.getElementById("firstplacename").textContent = score["name"]
 							document.getElementById("firstplacescore").textContent = score["score"]
-							document.getElementById("firstplacevotedfor").innerHTML = score["banished"]
+							document.getElementById("firstplacevotedfor").textContent = score["banished"]
 							var shield = document.createElement("img");
 							if (score["shielded"] > 0) {
 								shield.src = "images/logo_shield_transparent.png";
@@ -21,7 +21,7 @@ var get_scores = function() {
 						case 1:
 							document.getElementById("secondplacename").textContent = score["name"]
 							document.getElementById("secondplacescore").textContent = score["score"]
-							document.getElementById("secondplacevotedfor").innerHTML = score["banished"]
+							document.getElementById("secondplacevotedfor").textContent = score["banished"]
 							var shield = document.createElement("img");
 							if (score["shielded"] > 0) {
 								shield.src = "images/logo_shield_transparent.png";
@@ -32,7 +32,7 @@ var get_scores = function() {
 						case 2:
 							document.getElementById("thirdplacename").textContent = score["name"]
 							document.getElementById("thirdplacescore").textContent = score["score"]
-							document.getElementById("thirdplacevotedfor").innerHTML = score["banished"]
+							document.getElementById("thirdplacevotedfor").textContent = score["banished"]
 							var shield = document.createElement("img");
 							if (score["shielded"] > 0) {
 								shield.src = "images/logo_shield_transparent.png";
@@ -45,12 +45,12 @@ var get_scores = function() {
 							row.classList.add("traitors-font");
 							var position = document.createElement("h4");
 							position.classList.add("traitors-font");
-							position.innerHTML = i + 1 // Position, not index
+							position.textContent = i + 1 // Position, not index
 							row.insertCell(-1).replaceChildren(position);
 
 							var name = document.createElement("h4");
 							name.classList.add("traitors-font");
-							name.innerHTML = score["name"]
+							name.textContent = score["name"]
 							row.insertCell(-1).replaceChildren(name)
 
 							var userstatus = document.createElement("img");
@@ -73,14 +73,14 @@ var get_scores = function() {
 
 							var points = document.createElement("h4");
 							points.classList.add("traitors-font");
-							points.innerHTML = score["score"];
+							points.textContent = score["score"];
 							row.insertCell(-1).replaceChildren(points);
 
 							var blackboard = document.createElement("div");
 							blackboard.classList.add("blackboard");
 							var heading = document.createElement("h4");
 							heading.classList.add("font-chalk");
-							heading.innerHTML = score["banished"] + " ";
+							heading.textContent = score["banished"] + " ";
 							blackboard.replaceChildren(heading);
 							row.insertCell(-1).replaceChildren(blackboard);
 

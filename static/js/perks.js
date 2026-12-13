@@ -33,7 +33,7 @@ const get_perks = function () {
 						
 						var name = document.createElement("h4");
 						name.classList.add("traitors-font");
-						name.innerHTML = perk["name"]
+						name.textContent = perk["name"]
 						row.insertCell(0).replaceChildren(name)
 
 						let pointsinput = null;
@@ -42,7 +42,7 @@ const get_perks = function () {
 						if (perk["cost"] > 0) {
 							var points = document.createElement("h4");
 							points.classList.add("traitors-font");
-							points.innerHTML = perk["cost"];
+							points.textContent = perk["cost"];
 							row.insertCell(1).replaceChildren(points);
 						} else {
 							const div = document.createElement("DIV");
@@ -71,7 +71,7 @@ const get_perks = function () {
 							downbutton.setAttribute("type", "button");
 							downbutton.setAttribute("data-step", "down");
 							downbutton.setAttribute("aria-label", "Decrease");
-							downbutton.innerHTML = "-"
+							downbutton.textContent = "-"
 
 							pointsinput = document.createElement("input");
 							pointsinput.classList.add("traitors-font", "form-control", "text-center", "number-wheel");
@@ -87,7 +87,7 @@ const get_perks = function () {
 							upbutton.setAttribute("type", "button");
 							upbutton.setAttribute("data-step", "up");
 							upbutton.setAttribute("aria-label", "Increase");
-							upbutton.innerHTML = "+"
+							upbutton.textContent = "+"
 
 							downbutton.addEventListener("click", () => {
 								pointsinput.stepDown();
@@ -118,7 +118,7 @@ const get_perks = function () {
 						buy.type = "button";
 						buy.classList.add("btn");
 						buy.classList.add("btn-dark");
-						buy.innerHTML = "Buy";
+						buy.textContent = "Buy";
 						buy.addEventListener("click", () => buy_perk(perk["id"], pointsinput ? pointsinput.value : perk["cost"], choiceinput ? choiceinput.value : null));
 						row.insertCell(2).replaceChildren(buy);
 
