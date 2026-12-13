@@ -562,16 +562,11 @@ class UsersHandler(AdminHandler):
 
     @tornado.web.authenticated
     def patch(self, slug):
-        role = tornado.escape.json_decode(self.request.body)["role"]
-        match(role):
-            case "traitor":
-                pass
-            case "faithful":
-                pass
-            case _:
-                self.set_status(400)
-                self.write("Role unknown")
-                return
+        role = self.json_body().get("role")
+        if role not in ("traitor", "faithful"):
+            self.set_status(400)
+            self.write("Role unknown")
+            return
         with db() as (conn, cursor):
             cursor.execute("UPDATE christmasawake2026 SET role=%s WHERE id=%s",(role,slug))
         self.write("{}")
@@ -594,7 +589,11 @@ class UserPerksHandler(ScorerHandler):
 
     @tornado.web.authenticated
     def patch(self, slug):
-        perk = str(tornado.escape.json_decode(self.request.body)["perk"])
+        perk = str(self.json_body().get("perk", ""))
+        if perk == "":
+            self.set_status(400)
+            self.write("Perk missing")
+            return
         with db() as (conn, cursor):
             cursor.execute("UPDATE christmasawake2026 SET purchasedperks = JSON_REMOVE(purchasedperks,JSON_UNQUOTE(JSON_SEARCH(purchasedperks, 'one', %s))) WHERE JSON_SEARCH(purchasedperks, 'one', %s) IS NOT NULL AND id=%s", (perk, perk, slug))
             if perk == "GiveShield":
