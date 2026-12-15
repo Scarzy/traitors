@@ -374,12 +374,12 @@ class LoginHandler(BaseHandler):
         self.set_player_cookies(name, uuid_str)
         self.redirect("/user")
 
-class LoginLinkPageHandler(AdminHandler):
+class LoginLinkPageHandler(ScorerHandler):
     @tornado.web.authenticated
     def get(self, creds=None):
         self.render("loginlink.html")
 
-class LoginStringHandler(AdminHandler):
+class LoginStringHandler(ScorerHandler):
     @tornado.web.authenticated
     def get(self, creds=None):
         ret = self.request.protocol + "://" + self.request.host + "/login?"
