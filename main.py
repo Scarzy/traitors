@@ -305,6 +305,12 @@ class BaseHandler(PageHandler):
     def get_current_user(self):
         return self.is_logged_in
 
+class ScorerHandler(BaseHandler):
+    def get_current_user(self):
+        if not self.is_logged_in:
+            return False
+        return self.is_scorer
+
 class AdminHandler(PageHandler):
     def get_current_user(self):
         if not self.is_logged_in:
@@ -459,12 +465,6 @@ class RecoverHandler(BaseHandler):
         app_log.warning("AUDIT recovery link used for player id=%s", player_id)
         self.set_player_cookies(player_name, new_uid)
         self.redirect("/user")
-
-class ScorerHandler(BaseHandler):
-    def get_current_user(self):
-        if not self.is_logged_in:
-            return False
-        return self.is_scorer
 
 class ScoresHandler(ScorerHandler):
     def get(self, slug=None):
