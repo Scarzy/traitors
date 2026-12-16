@@ -247,7 +247,7 @@ class PageHandler(tornado.web.RequestHandler):
 
     @property
     def is_traitor(self):
-        return self._player_row is not None and self._player_row[0] == "traitor"
+        return self._player_row is not None and self._player_row[0] == "traitor" and self.roles_hidden == False
 
     @property
     def is_admin(self):
