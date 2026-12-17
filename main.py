@@ -717,7 +717,7 @@ class MajorActionHandler(AdminHandler):
                             banishedcount = banishedcount + 1
                             if user["role"] == "traitor":
                                 cursor.execute("UPDATE christmasawake2026 SET status = 'banishedtraitor' WHERE id=%s",(user["id"],))
-                                cursor.execute("UPDATE christmasawake2026 SET recruitable = False WHERE id=%s",(user["id"],))
+                                cursor.execute("UPDATE christmasawake2026 SET recruitable=False,role='faithful',murdervotes=0 WHERE id=%s",(user["id"],))
                             else:
                                 cursor.execute("UPDATE christmasawake2026 SET status = 'banishedfaithful' WHERE id=%s",(user["id"],))
                         if user["recruitcount"] > 0 and user["recruitcount"] >= thresholds["recruitthreshold"]:
