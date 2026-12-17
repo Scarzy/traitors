@@ -725,8 +725,9 @@ class MajorActionHandler(AdminHandler):
                         cursor.execute("UPDATE christmasawake2026 SET murdercount=0,banishcount=0,recruitcount=0 WHERE id=%s",(user["id"],))
                     # Unused votes from the previous day (and anything held by the dead) do not carry over.
                     cursor.execute("UPDATE christmasawake2026 SET murdervotes = 0, banishvotes = 0")
-                    cursor.execute("UPDATE christmasawake2026 SET murdervotes = 1 WHERE role = 'traitor' AND (deadcount=0 OR (deadcount=1 AND status='wounded')) AND EXISTS (SELECT 1 FROM christmasawake2026_admin WHERE active = 1 AND murdersallowed = True)")
-                    cursor.execute("UPDATE christmasawake2026 SET banishvotes = 1 WHERE (deadcount=0 OR (deadcount=1 AND status='wounded')) AND EXISTS (SELECT 1 FROM christmasawake2026_admin WHERE active = 1 AND banishallowed = True)")
+                    # Use next as we haven't rolled over yet
+                    cursor.execute("UPDATE christmasawake2026 SET murdervotes = 1 WHERE role = 'traitor' AND (deadcount=0 OR (deadcount=1 AND status='wounded')) AND EXISTS (SELECT 1 FROM christmasawake2026_admin WHERE next = 1 AND murdersallowed = True)")
+                    cursor.execute("UPDATE christmasawake2026 SET banishvotes = 1 WHERE (deadcount=0 OR (deadcount=1 AND status='wounded')) AND EXISTS (SELECT 1 FROM christmasawake2026_admin WHERE next = 1 AND banishallowed = True)")
                     cursor.execute("UPDATE christmasawake2026 SET votedtobanish = nextvotedtobanish, nextvotedtobanish = ''")
                     cursor.execute("UPDATE christmasawake2026 SET score = score + pendingpoints")
                     cursor.execute("UPDATE christmasawake2026 SET pendingpoints = 0")
