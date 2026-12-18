@@ -597,7 +597,7 @@ class UserPerksHandler(ScorerHandler):
         with db() as (conn, cursor):
             cursor.execute("UPDATE christmasawake2026 SET purchasedperks = JSON_REMOVE(purchasedperks,JSON_UNQUOTE(JSON_SEARCH(purchasedperks, 'one', %s))) WHERE JSON_SEARCH(purchasedperks, 'one', %s) IS NOT NULL AND id=%s", (perk, perk, slug))
             if perk == "GiveShield":
-                cursor.execute("UPDATE christmasawake2026 SET shieldcount = 3 WHERE id=%s", (slug,))
+                cursor.execute("UPDATE christmasawake2026 SET shieldcount = 2 WHERE id=%s", (slug,))
         self.write("{}")
 
 class MessagesHandler(BaseHandler):
